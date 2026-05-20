@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>EcoQuest - Cambio Climático</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            min-height: 100vh;
+            background: #0a0f1e;
+            display: flex; justify-content: center; align-items: center;
+            padding: 16px; overflow-x: hidden;
+            transition: background 1s ease;
+        }
+        body.cool-bg { background: linear-gradient(135deg, #0a1628, #0c4a6e, #065f46); }
+        body.warm-bg { background: linear-gradient(135deg, #1c1917, #78350f, #7c2d12); }
+
+        #pCanvas { position: fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+
+        .container {
+            background: rgba(255,255,255,0.97);
+            border-radius: 28px; padding: 20px;
+            max-width: 800px; width: 100%;
+            box-shadow: 0 20px 80px rgba(0,0,0,0.5);
+            position: relative; z-index: 1;
+        }
+
+        .mascot-wrap { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+        .mascot {
+            width: 44px; height: 44px; border-radius:50%;
+            background: linear-gradient(135deg,#fef3c7,#fde68a);
+            display:flex; align-items:center; justify-content:center;
+            font-size:1.5rem; flex-shrink:0;
+            box-shadow:0 4px 16px rgba(251,191,36,0.3);
+            animation: mascotBounce 3s ease-in-out infinite;
+        }
+        .mascot.happy { background: linear-gradient(135deg,#d1fae5,#a7f3d0); box-shadow:0 4px 16px rgba(52,211,153,0.3); }
+        .mascot.sad { background: linear-gradient(135deg,#fef2f2,#fecaca); box-shadow:0 4px 16px rgba(248,113,113,0.3); }
+        @keyframes mascotBounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+        .mascot-speech {
+            background:#f1f5f9; padding:8px 12px; border-radius:12px 12px 12px 4px;
+            font-size:.82rem; color:#334155; flex:1; line-height:1.4;
+            transition: all 0.3s;
+        }
+        .mascot-speech.good { background:#d1fae5; color:#065f46; }
+        .mascot-speech.bad { background:#fef2f2; color:#991b1b; }
+
+        .top-bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px; }
+        .top-bar h1 { font-size:1.1rem; color:#0c4a6e; display:flex; align-items:center; gap:6px; }
+        .badges { display:flex; gap:3px; flex-wrap:wrap; }
+        .badge {
+            width:28px; height:28px; border-radius:50%;
+            display:flex; align-items:center; justify-content:center;
+            font-size:.75rem; background:#e2e8f0; opacity:0.2;
+            transition:all .4s; cursor:default; position:relative;
+        }
+        .badge.unlocked { opacity:1; background:#fef3c7; box-shadow:0 0 8px #fbbf24; transform:scale(1.1); }
+        .badge::after {
+            content:attr(data-label); position:absolute; bottom:-14px;
+            font-size:.45rem; color:#64748b; white-space:nowrap; line-height:1;
+            opacity:0; transition:opacity .2s; pointer-events:none;
+        }
+        .badge:hover::after { opacity:1; z-index:10; }
+
+        .meter-section {
+            background: linear-gradient(135deg,#f0f9ff,#ecfdf5);
+            border-radius:12px; padding:10px 14px; margin-bottom:10px;
+            display:flex; align-items:center; gap:10px; transition:background .6s;
+        }
+        .meter-section.hot { background: linear-gradient(135deg,#fef2f2,#ffedd5); }
+        .thermometer {
+            width:24px; height:70px; background:#e2e8f0;
+            border-radius:12px; position:relative; overflow:hidden;
+            flex-shrink:0; border:2px solid #cbd5e1;
+        }
+        .thermo-fill {
+            position:absolute; bottom:0; left:0; right:0;
+            border-radius:0 0 10px 10px;
+            transition:height .8s ease, background .8s ease;
+            height:70%;
+        }
+        .meter-info { flex:1; min-width:0; }
+        .meter-temp { font-size:1.2rem; font-weight:800; transition:color .5s; }
+        .meter-label { color:#64748b; font-size:.65rem; }
+        .meter-status { font-weight:600; font-size:.8rem; transition:color .5s; }
+        .plant-wrap { text-align:center; min-width:44px; flex-shrink:0; }
+        #plantDisplay { font-size:1.8rem; transition:all .5s; line-height:1.2; cursor:pointer; }
+        #plantDisplay:active { transform:scale(1.2); }
+        .plant-name { font-size:.5rem; color:#64748b; margin-top:1px; max-width:50px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+        .plant-name:hover { color:#0ea5e9; }
+
+        .stats {
+            display:flex; justify-content:space-between;
+            background:#f1f5f9; padding:6px 10px; border-radius:8px;
+            margin-bottom:10px; font-weight:600; color:#334155;
+            font-size:.72rem; flex-wrap:wrap; gap:2px;
+        }
+
+        .game-area { position:relative; min-height:270px; }
+        .card { display:none; animation:cardIn .4s ease; }
+        .card.active { display:block; }
+        @keyframes cardIn { 0%{opacity:0;transform:translateX(25px) scale(.97)} 100%{opacity:1;transform:translateX(0) scale(1)} }
+
+        .q-text { font-size:.98rem; color:#1e293b; margin-bottom:12px; font-weight:600; line-height:1.5; }
+
+        .options { display:flex; flex-direction:column; gap:6px; }
+        .opt {
+            padding:10px 12px; border:2px solid #e2e8f0; border-radius:10px;
+            cursor:pointer; transition:all .25s; background:white;
+            font-size:.85rem; color:#334155; text-align:left;
+            display:flex; align-items:center; gap:8px;
+        }
+        @media (hover: hover) {
+            .opt:hover:not(.dis) { border-color:#0ea5e9; transform:translateX(4px); }
+            .opt:hover:not(.dis) .ltr { background:#0ea5e9; color:white; }
+        }
+        .opt .ltr {
+            width:22px; height:22px; border-radius:50%; background:#f1f5f9;
+            display:flex; align-items:center; justify-content:center;
+            font-weight:700; font-size:.65rem; color:#64748b; flex-shrink:0;
+            transition:all .25s;
+        }
+        .opt.correct { border-color:#22c55e; background:#f0fdf4; animation:pop .3s ease; }
+        .opt.correct .ltr { background:#22c55e; color:white; }
+        .opt.wrong { border-color:#ef4444; background:#fef2f2; animation:shake .4s ease; }
+        .opt.wrong .ltr { background:#ef4444; color:white; }
+        .opt.dis { pointer-events:none; opacity:.6; }
+        .opt.dis.correct, .opt.dis.wrong { opacity:1; }
+
+        @keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.02)} 100%{transform:scale(1)} }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-5px)} 40%{transform:translateX(5px)} 60%{transform:translateX(-3px)} 80%{transform:translateX(3px)} }
+
+        .exp {
+            margin-top:8px; padding:10px 12px; border-radius:10px;
+            font-size:.8rem; line-height:1.5; display:none; animation:fadeIn .3s ease;
+        }
+        .exp.show { display:block; }
+        .exp.good { background:#f0fdf4; border-left:4px solid #22c55e; color:#166534; }
+        .exp.bad { background:#fef2f2; border-left:4px solid #ef4444; color:#991b1b; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+        .auto-progress {
+            margin-top:6px; display:flex; align-items:center; gap:6px;
+            font-size:.72rem; color:#94a3b8; justify-content:flex-end;
+        }
+        .auto-bar { width:60px; height:3px; background:#e2e8f0; border-radius:2px; overflow:hidden; }
+        .auto-fill { height:100%; background:#0ea5e9; border-radius:2px; width:0%; transition:width 6s linear; }
+        .auto-fill.active { width:100%; }
+
+        .float-score { position:fixed; pointer-events:none; font-size:1.2rem; font-weight:800; z-index:1000; animation:floatUp 1s ease forwards; }
+        @keyframes floatUp { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-60px) scale(1.3)} }
+
+        .btn { padding:8px 18px; border:none; border-radius:10px; font-size:.82rem; font-weight:600; cursor:pointer; transition:all .25s; }
+        .btn-pri { background:linear-gradient(135deg,#0ea5e9,#06b6d4); color:white; }
+        @media (hover: hover) { .btn-pri:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(14,165,233,.4); } }
+        .btn-suc { background:linear-gradient(135deg,#22c55e,#10b981); color:white; }
+        .btn-warn { background:linear-gradient(135deg,#f59e0b,#d97706); color:white; }
+        .text-center { text-align:center; }
+
+        .sort-bins { display:flex; gap:8px; justify-content:center; margin-bottom:8px; }
+        .bin { flex:1; min-height:90px; border:3px dashed #cbd5e1; border-radius:10px; padding:6px; display:flex; flex-direction:column; align-items:center; gap:4px; transition:all .3s; background:#fafafa; }
+        .bin.drag-over { border-color:#0ea5e9; background:#f0f9ff; transform:scale(1.02); }
+        .bin-label { font-weight:700; font-size:.8rem; }
+        .bin-eco .bin-label { color:#15803d; }
+        .bin-contam .bin-label { color:#b91c1c; }
+        .bin-drop { width:100%; min-height:35px; display:flex; flex-wrap:wrap; gap:3px; justify-content:center; align-items:center; }
+        .drop-msg { color:#94a3b8; font-size:.65rem; font-style:italic; }
+        .s-item { padding:4px 8px; border-radius:6px; background:white; border:2px solid #e2e8f0; cursor:grab; font-size:.7rem; font-weight:500; transition:all .2s; user-select:none; display:inline-block; }
+        .s-item:hover { transform:translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,.1); }
+        .s-item.placed { opacity:.4; pointer-events:none; }
+        .s-item.wrong-sort { border-color:#ef4444; background:#fef2f2; animation:shake .4s ease; opacity:1; }
+        .s-item.right-sort { border-color:#22c55e; background:#f0fdf4; opacity:1; }
+        #sortItems { display:flex; flex-wrap:wrap; gap:4px; justify-content:center; padding:4px 0; }
+
+        .mem-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; max-width:320px; margin:0 auto 8px; }
+        .mem-card { aspect-ratio:1; border-radius:8px; cursor:pointer; position:relative; }
+        .mem-inner { position:absolute; inset:0; border-radius:8px; transition:all .4s ease; display:flex; align-items:center; justify-content:center; font-size:.6rem; font-weight:600; text-align:center; padding:2px; backface-visibility:hidden; }
+        .mem-front { background:linear-gradient(135deg,#0ea5e9,#06b6d4); color:white; box-shadow:0 4px 12px rgba(14,165,233,.3); }
+        .mem-front::after { content:'?'; font-size:1.4rem; font-weight:800; }
+        .mem-back { background:#f0f9ff; border:2px solid #0ea5e9; transform:rotateY(180deg); color:#1e293b; }
+        .mem-card.flip .mem-front { transform:rotateY(180deg); }
+        .mem-card.flip .mem-back { transform:rotateY(0deg); }
+        .mem-card.match .mem-back { border-color:#22c55e; background:#f0fdf4; }
+        .mem-card.match { pointer-events:none; }
+        .mem-card.match .mem-front { transform:rotateY(180deg); }
+        .mem-card.match .mem-back { transform:rotateY(0deg); }
+
+        .cmp-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:360px; margin:0 auto 10px; }
+        .cmp-item { padding:16px 10px; border:3px solid #e2e8f0; border-radius:12px; cursor:pointer; text-align:center; transition:all .3s; background:white; }
+        @media (hover: hover) { .cmp-item:hover:not(.dis) { border-color:#0ea5e9; background:#f0f9ff; transform:translateY(-3px); } }
+        .cmp-item .cmp-icon { font-size:2rem; margin-bottom:4px; }
+        .cmp-item .cmp-label { font-weight:600; font-size:.85rem; color:#334155; }
+        .cmp-item.correct { border-color:#22c55e; background:#f0fdf4; }
+        .cmp-item.wrong { border-color:#ef4444; background:#fef2f2; }
+        .cmp-item.dis { pointer-events:none; opacity:.6; }
+        .cmp-item.dis.correct,.cmp-item.dis.wrong { opacity:1; }
+
+        #catchArea { position:relative; height:260px; background:linear-gradient(135deg,#e0f2fe,#d1fae5); border-radius:12px; overflow:hidden; cursor:pointer; }
+
+        .phase-intro { text-align:center; padding:16px; animation:cardIn .5s ease; }
+        .phase-intro .pi-icon { font-size:2.5rem; margin-bottom:6px; }
+        .phase-intro h2 { color:#1e293b; font-size:1.1rem; }
+        .phase-intro p { color:#64748b; font-size:.82rem; }
+
+        .result-icon { font-size:2.8rem; text-align:center; margin-bottom:4px; }
+        .result-title { font-size:1.2rem; font-weight:700; text-align:center; margin-bottom:4px; }
+        .result-title.excellent { color:#15803d; }
+        .result-title.good { color:#0ea5e9; }
+        .result-title.keep-learning { color:#d97706; }
+        .result-text { text-align:center; color:#475569; font-size:.85rem; line-height:1.5; margin-bottom:6px; }
+        .result-score { text-align:center; font-size:2rem; font-weight:800; color:#0c4a6e; margin:6px 0; }
+        .result-detail { background:#f1f5f9; border-radius:10px; padding:10px; margin:8px 0; }
+        .result-detail p { color:#475569; margin-bottom:2px; font-size:.78rem; display:flex; justify-content:space-between; }
+        .result-detail .label { color:#64748b; }
+        .result-detail .val { font-weight:600; color:#1e293b; }
+
+        .rank-table { width:100%; border-collapse:collapse; font-size:.75rem; margin:6px 0; }
+        .rank-table th { background:#0ea5e9; color:white; padding:4px 6px; text-align:left; }
+        .rank-table td { padding:3px 6px; border-bottom:1px solid #e2e8f0; color:#475569; }
+        .rank-table tr:nth-child(even) td { background:#f8fafc; }
+        .rank-table .rank-1 td:first-child { color:#f59e0b; font-weight:800; }
+        .rank-table .rank-2 td:first-child { color:#94a3b8; font-weight:700; }
+        .rank-table .rank-3 td:first-child { color:#92400e; font-weight:700; }
+
+        @keyframes shakeHard { 0%,100%{transform:translateX(0)} 10%{transform:translateX(-8px)} 30%{transform:translateX(8px)} 50%{transform:translateX(-6px)} 70%{transform:translateX(6px)} 90%{transform:translateX(-3px)} }
+        @keyframes growPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+        @keyframes floatItem { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+
+        .modal-overlay {
+            position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:2000;
+            display:flex; align-items:center; justify-content:center; padding:20px;
+            animation:fadeIn .3s ease;
+        }
+        .modal {
+            background:white; border-radius:20px; padding:24px;
+            max-width:400px; width:100%; box-shadow:0 20px 60px rgba(0,0,0,.3);
+            text-align:center;
+        }
+        .modal h2 { color:#1e293b; font-size:1.1rem; margin-bottom:6px; }
+        .modal p { color:#64748b; font-size:.85rem; margin-bottom:12px; }
+        .modal input {
+            width:100%; padding:10px 14px; border:2px solid #e2e8f0; border-radius:10px;
+            font-size:1rem; text-align:center; outline:none; transition:border-color .3s;
+        }
+        .modal input:focus { border-color:#0ea5e9; }
+
+        /* ---- THEORY OVERLAY (full screen) ---- */
+        .theory-overlay {
+            position:fixed; inset:0; z-index:2000;
+            background: linear-gradient(135deg,#f0f9ff,#ecfdf5,#fef3c7);
+            display:flex; flex-direction:column;
+            animation: fadeIn .3s ease; padding:0;
+        }
+        .theory-overlay.hiding { animation: fadeOut .25s ease forwards; }
+        @keyframes fadeOut { to{opacity:0} }
+
+        .theory-top {
+            padding:16px 20px 0; display:flex; justify-content:space-between;
+            align-items:center; flex-shrink:0;
+        }
+        .theory-top h2 { font-size:1.2rem; color:#0c4a6e; font-weight:800; display:flex; align-items:center; gap:6px; }
+        .theory-close { font-size:1.2rem; cursor:pointer; padding:4px 10px; border-radius:8px; border:none; background:#e2e8f0; color:#475569; font-weight:600; transition:all .2s; }
+        .theory-close:hover { background:#cbd5e1; }
+
+        .theory-slides {
+            flex:1; padding:8px 24px 8px; overflow-y:auto;
+            display:flex; flex-direction:column;
+        }
+        .theory-slide {
+            display:none; animation: slideIn .35s ease;
+            max-width:700px; width:100%; margin:0 auto; text-align:center;
+        }
+        .theory-slide.active { display:block; }
+        @keyframes slideIn { 0%{opacity:0;transform:translateX(50px)} 100%{opacity:1;transform:translateX(0)} }
+
+        .ts-icon { font-size:4.5rem; margin-bottom:6px; line-height:1.2; }
+        .ts-title { font-size:1.7rem; font-weight:800; color:#0c4a6e; margin-bottom:8px; }
+        .ts-text { font-size:1.1rem; color:#334155; line-height:1.7; margin-bottom:10px; max-width:600px; margin-left:auto; margin-right:auto; }
+        .ts-fact {
+            background:#fef3c7; border-left:5px solid #f59e0b;
+            padding:12px 18px; border-radius:10px; font-size:.95rem;
+            color:#92400e; text-align:left; margin:8px auto; max-width:550px;
+        }
+        .ts-fact strong { color:#78350f; }
+
+        .ts-graphic {
+            margin:8px auto; display:flex; align-items:center; justify-content:center;
+            gap:16px; min-height:80px; flex-wrap:wrap;
+        }
+        .ts-bar {
+            width:50px; border-radius:8px 8px 0 0; transition:height .5s;
+            position:relative; display:flex; flex-direction:column; align-items:center;
+        }
+        .ts-bar span { position:absolute; top:-22px; font-size:.8rem; font-weight:700; color:#334155; white-space:nowrap; }
+        .ts-bar .bl { position:absolute; bottom:-18px; font-size:.7rem; color:#64748b; white-space:nowrap; font-weight:600; }
+
+        .ts-row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:8px 0; }
+        .ts-card {
+            background:white; border-radius:12px; padding:12px 16px;
+            border:2px solid #e2e8f0; text-align:center;
+            flex:1; min-width:85px; max-width:130px; transition:all .2s;
+        }
+        .ts-card:hover { transform:translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,.08); }
+        .ts-card .tc-icon { font-size:2.2rem; }
+        .ts-card .tc-label { font-size:.75rem; color:#475569; font-weight:600; margin-top:4px; line-height:1.3; }
+
+        .ts-world { font-size:5rem; animation: worldSpin 6s ease-in-out infinite; display:inline-block; }
+        @keyframes worldSpin { 0%,100%{transform:rotate(0deg)} 25%{transform:rotate(10deg)} 75%{transform:rotate(-10deg)} }
+
+        .theory-bottom {
+            padding:10px 20px 18px; display:flex; flex-direction:column;
+            align-items:center; gap:10px; flex-shrink:0;
+        }
+        .theory-dots { display:flex; gap:8px; }
+        .theory-dot {
+            width:12px; height:12px; border-radius:50%;
+            background:#cbd5e1; transition:all .3s; cursor:pointer;
+        }
+        .theory-dot.active { background:#0ea5e9; transform:scale(1.4); }
+        .theory-nav { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; }
+        .theory-nav .btn { padding:10px 24px; font-size:.9rem; }
+
+        @media (max-width:600px) {
+            .container { padding:12px 8px; }
+            .cmp-grid { grid-template-columns:1fr; }
+            .sort-bins { flex-direction:column; }
+            .mem-grid { max-width:240px; }
+            .top-bar h1 { font-size:1rem; }
+            .badge { width:24px; height:24px; font-size:.65rem; }
+        }
+    </style>
+</head>
+<body class="cool-bg">
+
+<canvas id="pCanvas"></canvas>
+
+<div class="container">
+    <!-- THEORY OVERLAY (full screen) -->
+    <div id="theoryOverlay" class="theory-overlay">
+        <div class="theory-top">
+            <h2>📖 Lecciones sobre cambio climático</h2>
+            <button class="theory-close" id="theoryClose">✕ Cerrar</button>
+        </div>
+        <div class="theory-slides" id="theorySlides"></div>
+        <div class="theory-bottom">
+            <div class="theory-dots" id="theoryDots"></div>
+            <div class="theory-nav">
+                <button class="btn btn-pri" id="theoryPrev" style="display:none;">← Anterior</button>
+                <button class="btn btn-suc" id="theoryNext">Siguiente →</button>
+                <button class="btn btn-warn" id="theoryStart" style="display:none;">🚀 ¡Comenzar juego!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN GAME -->
+    <div class="mascot-wrap">
+        <div class="mascot" id="mascot">🌳</div>
+        <div class="mascot-speech" id="speech">¡Hola! Cuida tu bosque mientras aprendes 🌍</div>
+    </div>
+
+    <div class="top-bar">
+        <h1>🌿 EcoQuest</h1>
+        <button id="theoryBtn" class="btn" style="padding:3px 10px;font-size:.7rem;background:#e2e8f0;color:#475569;" title="Abrir lecciones">📖 Teoría</button>
+        <div class="badges" id="badgeContainer"></div>
+    </div>
+
+    <div class="meter-section" id="meterSection">
+        <div class="thermometer">
+            <div class="thermo-fill" id="thermoFill"></div>
+        </div>
+        <div class="meter-info">
+            <div class="meter-temp" id="meterTemp">🌍 65%</div>
+            <div class="meter-label">Salud del planeta</div>
+            <div class="meter-status" id="meterStatus">🌱 Creciendo</div>
+        </div>
+        <div class="plant-wrap">
+            <div id="plantDisplay" style="font-size:1.8rem;transition:all .5s;line-height:1.2;">🌿</div>
+            <div class="plant-name" id="plantName" title="Clic para cambiar nombre">🌱 mi bosque</div>
+        </div>
+    </div>
+
+    <div class="stats">
+        <span>🧩 <span id="phaseName">Cargando</span> <span id="cur">1</span>/<span id="tot">5</span></span>
+        <span>✅ <span id="corr">0</span></span>
+        <span>❌ <span id="inc">0</span></span>
+        <span>🔥 <span id="strk">0</span></span>
+    </div>
+
+    <div class="game-area" id="gameArea"></div>
+    <div id="resultArea" style="display:none;"></div>
+</div>
+
+<script>
+    // ===== PARTICLES =====
+    const canvas = document.getElementById('pCanvas'), ctx = canvas.getContext('2d');
+    let particles = [];
+    function resizeC() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeC); resizeC();
+    class P {
+        constructor() { this.reset(); }
+        reset() { this.x=Math.random()*canvas.width; this.y=Math.random()*canvas.height; this.size=Math.random()*4+2; this.speedY=-Math.random()*.2-.06; this.speedX=(Math.random()-.5)*.12; this.opacity=Math.random()*.2+.04; this.label=Math.random()>.65?'CO₂':''; }
+        update() { this.y+=this.speedY; this.x+=this.speedX; if(this.y<-20||this.x<-20||this.x>canvas.width+20){this.reset();this.y=canvas.height+20} }
+        draw() { ctx.beginPath(); ctx.arc(this.x,this.y,this.size,0,Math.PI*2); ctx.fillStyle=`rgba(148,163,184,${this.opacity})`; ctx.fill(); if(this.label){ctx.fillStyle=`rgba(100,116,139,${this.opacity*.4})`; ctx.font='8px sans-serif'; ctx.fillText(this.label,this.x-8,this.y-5)} }
+    }
+    for(let i=0;i<20;i++) particles.push(new P());
+    (function anim(){ ctx.clearRect(0,0,canvas.width,canvas.height); particles.forEach(p=>{p.update();p.draw()}); requestAnimationFrame(anim) })();
+
+    // ===== SOUND =====
+    let actx = null;
+    function initA() { if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); }
+    document.addEventListener('click',()=>{initA()},{once:true});
+    function beep(f,d,t){try{initA();const o=actx.createOscillator(),g=actx.createGain();o.type=t||'sine';o.frequency.value=f;g.gain.value=.06;g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+d)}catch(e){}}
+    function sndCorrect(){beep(880,.12);setTimeout(()=>beep(1100,.15),90)}
+    function sndWrong(){beep(280,.2,'sawtooth')}
+    function sndMatch(){beep(660,.08);setTimeout(()=>beep(880,.12),80)}
+    function sndFinish(){beep(523,.12);setTimeout(()=>beep(659,.12),120);setTimeout(()=>beep(784,.15),240)}
+
+    // ===== DOM REFS =====
+    const $ = id => document.getElementById(id);
+    const gameArea = $('gameArea'), resultArea = $('resultArea');
+    const corrSpan = $('corr'), incSpan = $('inc'), strkSpan = $('strk');
+    const curSpan = $('cur'), totSpan = $('tot'), phaseName = $('phaseName');
+    const thermoFill = $('thermoFill'), meterTemp = $('meterTemp'), meterStatus = $('meterStatus'), meterSection = $('meterSection');
+    const mascot = $('mascot'), speech = $('speech');
+    const plantDisplay = $('plantDisplay'), plantNameEl = $('plantName');
+
+    // ===== PLANT NAME =====
+    let plantName = localStorage.getItem('ecoquest_plantName') || 'mi bosque';
+    plantNameEl.textContent = '🌱 ' + plantName;
+    plantNameEl.addEventListener('click', () => {
+        const name = prompt('Nombre de tu bosque:', plantName);
+        if (name && name.trim()) { plantName = name.trim(); plantNameEl.textContent = '🌱 ' + plantName; localStorage.setItem('ecoquest_plantName', plantName); }
+    });
+
+    // ===== RANKING =====
+    function getRanking() { try { return JSON.parse(localStorage.getItem('ecoquest_ranking')) || []; } catch(e) { return []; } }
+    function saveScore(score, pct) {
+        const rank = getRanking();
+        rank.push({ date: new Date().toLocaleDateString(), score: Math.round(pct), correct: S.correct, total: S.phases.length, plantName, temp: meterTemp.textContent });
+        rank.sort((a,b) => b.score - a.score);
+        if (rank.length > 20) rank.length = 20;
+        localStorage.setItem('ecoquest_ranking', JSON.stringify(rank));
+    }
+    function renderRanking() {
+        const rank = getRanking();
+        if (!rank.length) return '<p style="text-align:center;color:#94a3b8;font-size:.8rem;">Aún no hay puntuaciones</p>';
+        let html = '<table class="rank-table"><tr><th>#</th><th>Puntaje</th><th>Nombre</th><th>Fecha</th></tr>';
+        rank.slice(0, 10).forEach((r, i) => {
+            html += `<tr class="rank-${i+1}"><td>${i+1}</td><td>${r.score}%</td><td style="max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.plantName||'—'}</td><td>${r.date||'—'}</td></tr>`;
+        });
+        return html + '</table>';
+    }
+
+    // ===== CLIMATE DATA =====
+    const CLIMATE_DATA = {
+        co2ppm: 427, tempAnomaly: '+1.32°C', year: 2025,
+        co2Preindustrial: 280, tempPreindustrial: '+0.0°C'
+    };
+
+    // ===== STATE =====
+    const S = {
+        correct:0, incorrect:0, streak:0, bestStreak:0,
+        temp:35, // 0=best 100=worst (65% health start)
+        badges:[], phaseIdx:0, phases:[], phaseResults:{},
+        advanceTimer:null, puzzleIdx:0, answered:false,
+        _catchAlive:false,
+    };
+
+    // ===== BADGES =====
+    const BADGE_DEFS = [
+        {id:'b0',emoji:'🌟',label:'1er acierto',check:()=>S.correct>=1},
+        {id:'b1',emoji:'🔥',label:'3 seguidos',check:()=>S.bestStreak>=3},
+        {id:'b2',emoji:'🏆',label:'5 seguidos',check:()=>S.bestStreak>=5},
+        {id:'b3',emoji:'💪',label:'Sin errores',check:()=>S.incorrect===0&&S.correct>=5},
+        {id:'b4',emoji:'🧩',label:'Clasificador',check:()=>S.phaseResults.sort?.done},
+        {id:'b5',emoji:'🧠',label:'Memoria',check:()=>S.phaseResults.memory?.done},
+        {id:'b6',emoji:'🌪️',label:'Cazador CO₂',check:()=>S.phaseResults.catchco2?.done},
+        {id:'b7',emoji:'🎯',label:'Puzzle perfecto',check:()=>Object.values(S.phaseResults).some(r=>r.correct===r.total&&r.total>1)},
+        {id:'b8',emoji:'♻️',label:'3 partidas',check:()=>{try{return JSON.parse(localStorage.getItem('ecoquest_ranking')).length>=3}catch(e){return false}}},
+        {id:'b9',emoji:'💎',label:'Completado',check:()=>S.phaseIdx>=S.phases.length},
+    ];
+    function initBadges(){
+        const c=$('badgeContainer'); c.innerHTML = BADGE_DEFS.map(b => `<div class="badge" id="${b.id}" data-label="${b.label}">${b.emoji}</div>`).join('');
+    }
+    function checkBadges(){
+        BADGE_DEFS.forEach(b => { if(b.check() && !S.badges.includes(b.id)) { S.badges.push(b.id); const el=$(b.id); if(el)el.classList.add('unlocked'); } });
+    }
+
+    // ===== DATA =====
+    const QUIZ = [
+        {q:"¿Cuál es el principal gas de efecto invernadero humano?",o:["Oxígeno","CO₂","Nitrógeno","Hidrógeno"],c:1,e:"El CO₂ representa ~76% de las emisiones. Quema de combustibles fósiles."},
+        {q:"¿Qué causa la subida del nivel del mar?",o:["Contaminación","Derretimiento de glaciares","Lluvia ácida","Huracanes"],c:1,e:"El hielo se derrite y el agua se expande al calentarse. El mar subió ~20 cm desde 1900."},
+        {q:"¿Qué es la huella de carbono?",o:["Árboles que plantas","Gases que emitimos","Marcas de neumáticos","Un impuesto"],c:1,e:"Mide los GEI que generamos al transportarnos, comer y consumir energía."},
+        {q:"¿Qué energía renovable NO produce CO₂?",o:["Nuclear","Solar","Gas","Carbón"],c:1,e:"La solar es renovable y no emite CO₂. Clave para frenar el cambio climático."},
+        {q:"¿Qué acuerdo busca limitar el calentamiento a 1.5°C?",o:["Montreal","Acuerdo de París","Kioto","Basilea"],c:1,e:"Acuerdo de París (2015), 196 países buscan limitar el aumento a 1.5°C."},
+        {q:"¿Cuánto se ha calentado la Tierra?",o:["0.5°C","~1.2°C","3°C","5°C"],c:1,e:"Ha aumentado ~1.2°C. Mayormente en últimas décadas por emisiones humanas."},
+        {q:"¿Qué es un punto de no retorno?",o:["Cambio irreversible","Fin del petróleo","Fecha para reciclar","Día más caluroso"],c:0,e:"Tipping point: cambios acelerados e irreversibles como colapso de Groenlandia."},
+        {q:"¿Qué reduce MÁS tu huella de carbono?",o:["Apagar luces","No usar popotes","Evitar vuelos y carne","Bolsas reutilizables"],c:2,e:"Un vuelo transatlántico emite más CO₂ que una persona en un año."},
+        {q:"¿Qué es justicia climática?",o:["Un impuesto","Países pobres sufren más con menos culpa","Multas","Tratado petrolero"],c:1,e:"Países desarrollados emitieron más históricamente, pero pobres sufren más consecuencias."},
+        {q:"¿Principal causa de deforestación amazónica?",o:["Incendios","Agricultura y ganadería","Ciudades","Turismo"],c:1,e:"Soja y ganadería extensiva. La Amazonía es un sumidero de carbono crucial."},
+        {q:"¿Cuánto CO₂ emite un auto promedio al año?",o:["100 kg","~4.6 toneladas","1000 kg","1 tonelada"],c:1,e:"Un auto promedio emite ~4.6 toneladas de CO₂ al año. El transporte es una gran fuente."},
+        {q:"¿Qué país emite más CO₂ actualmente?",o:["EE.UU.","China","India","Rusia"],c:1,e:"China es el mayor emisor actual, pero EE.UU. emitió más históricamente."},
+    ];
+
+    const SORT_ITEMS = [
+        {l:'☀️ Solar',e:true},{l:'🛢️ Petróleo',e:false},{l:'💨 Eólica',e:true},
+        {l:'🪨 Carbón',e:false},{l:'🌊 Hidráulica',e:true},{l:'🔥 Gas natural',e:false},
+        {l:'🚗 Gasolina',e:false},{l:'🚲 Bicicleta',e:true},{l:'🌋 Geotérmica',e:true},
+        {l:'☢️ Uranio',e:false},{l:'🚆 Tren',e:true},{l:'✈️ Avión',e:false},
+    ];
+
+    const MEM_PAIRS = [
+        {a:'CO₂',b:'Gas invernadero'},{a:'Solar',b:'Energía limpia'},
+        {a:'Amazonía',b:'Pulmón del mundo'},{a:'Reciclar',b:'Reducir residuos'},
+        {a:'Glaciar',b:'Hielo derritiéndose'},{a:'Biodiversidad',b:'Variedad de vida'},
+        {a:'Reforestación',b:'Plantar árboles'},{a:'Huella',b:'Impacto ambiental'},
+    ];
+
+    const QUICK_QS = [
+        {q:'¿Cuál contamina más?',o:['Bici','Avión','Caminar','Tren'],c:1},
+        {q:'¿Cuál es renovable?',o:['Carbón','Gas','Solar','Petróleo'],c:2},
+        {q:'¿Qué ayuda al planeta?',o:['Talar','Reciclar','Quemar','Plástico'],c:1},
+        {q:'¿Energía más limpia?',o:['Nuclear','Eólica','Carbón','Gas'],c:1},
+        {q:'¿Qué transporte es + verde?',o:['Avión','Auto','Bicicleta','Moto'],c:2},
+        {q:'¿Qué residuo tarda más?',o:['Papel','Vidrio','Plástico','Orgánico'],c:2},
+    ];
+
+    const COMPARE = [
+        {a:{i:'🚗',l:'Auto 10 km'},b:{i:'🚲',l:'Bici 10 km'},c:0,e:'Un auto emite ~2.3 kg CO₂ cada 10 km. La bici no emite nada.'},
+        {a:{i:'🥩',l:'1 kg carne'},b:{i:'🥦',l:'1 kg verduras'},c:0,e:'1 kg de carne roja emite ~27 kg CO₂. 1 kg de verduras ~2 kg CO₂.'},
+        {a:{i:'✈️',l:'Vuelo Madrid-Londres'},b:{i:'🚆',l:'Tren Madrid-Londres'},c:0,e:'Un vuelo emite ~10x más CO₂ que el tren para la misma distancia.'},
+        {a:{i:'💡',l:'Bombilla LED'},b:{i:'💡',l:'Bombilla incandescente'},c:1,e:'Las LED usan ~75% menos energía y duran 25x más que las incandescentes.'},
+        {a:{i:'📱',l:'1h redes sociales'},b:{i:'🎬',l:'1h Netflix HD'},c:1,e:'Streaming HD emite ~1.6 kg CO₂/hora vs ~0.2 kg de redes sociales.'},
+        {a:{i:'🧊',l:'Botella agua'},b:{i:'🚰',l:'Agua del grifo'},c:0,e:'Botella plástica: ~0.2 kg CO₂ + residuo. Agua de grifo: casi 0.'},
+        {a:{i:'🏠',l:'Casa sin aislar'},b:{i:'🏠',l:'Casa aislada'},c:0,e:'Aislar casa reduce hasta 50% el consumo de calefacción/aire acondicionado.'},
+        {a:{i:'🛍️',l:'Fast fashion'},b:{i:'👕',l:'Ropa segunda mano'},c:0,e:'Fast fashion produce 10% de emisiones globales y mucha ropa termina en vertederos.'},
+    ];
+
+    const TF = [
+        {s:"El CO₂ es el principal gas de efecto invernadero",a:true,e:"Correcto! El CO₂ representa ~76% de los GEI por actividad humana."},
+        {s:"La capa de ozono y el cambio climático son lo mismo",a:false,e:"No! La capa de ozono es diferente. El cambio climático es por GEI."},
+        {s:"Reciclar papel salva árboles y reduce CO₂",a:true,e:"Sí! Reciclar 1 tonelada de papel salva ~17 árboles."},
+        {s:"El cambio climático es solo un ciclo natural",a:false,e:"Falso! La velocidad actual es por actividad humana, no natural."},
+        {s:"Las renovables ya son más baratas que los fósiles",a:true,e:"Cierto! Solar y eólica son las fuentes más baratas en muchos países."},
+        {s:"El nivel del mar está bajando",a:false,e:"Falso! Sube ~3.3 mm/año por derretimiento de glaciares."},
+        {s:"Comer menos carne ayuda al clima",a:true,e:"Sí! La ganadería produce ~14.5% de los GEI globales."},
+        {s:"Un árbol adulto absorbe ~22 kg CO₂ al año",a:true,e:"Correcto! Por eso la reforestación es clave."},
+    ];
+
+    // ===== PUZZLE DEFINITIONS =====
+    const ALL_PUZZLES = {
+        quiz:{name:'Quiz',icon:'📝',render:renderQuiz},
+        sort:{name:'Clasificación',icon:'🧩',render:renderSort},
+        memory:{name:'Memoria',icon:'🧠',render:renderMemory},
+        quick:{name:'Reto rápido',icon:'⚡',render:renderQuick},
+        compare:{name:'¿Qué contamina más?',icon:'🔥',render:renderCompare},
+        catchco2:{name:'Captura CO₂',icon:'🌪️',render:renderCatchCO2},
+        truefalse:{name:'Verdadero o Falso',icon:'✅',render:renderTF},
+    };
+
+    // ===== HELPERS =====
+    function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a}
+
+    function setMascot(e,m,t){
+        mascot.textContent=e; speech.textContent=m; speech.className='mascot-speech'+(t?' '+t:'');
+        mascot.className=t==='good'?'mascot happy':t==='bad'?'mascot sad':'mascot';
+    }
+
+    function showFloat(t,c,x,y){
+        const e=document.createElement('div'); e.className='float-score'; e.textContent=t;
+        e.style.color=c; e.style.left=(x||window.innerWidth/2)+'px'; e.style.top=(y||window.innerHeight/2)+'px';
+        document.body.appendChild(e); setTimeout(()=>e.remove(),900);
+    }
+
+    function wrongDelta(){ return Math.min(28, 6 + S.incorrect * 2); }
+
+    function updateMeter(delta){
+        S.temp=Math.max(0,Math.min(100,S.temp+delta));
+        if(S.temp>=100&&!S._gameOver){ S._gameOver=true; triggerGameOver(); return; }
+        const pct=100-S.temp;
+        thermoFill.style.height=pct+'%';
+        let color,status,bg;
+        if(pct>=80){color='#22c55e';status='🌱 Excelente estado';bg='';}
+        else if(pct>=55){color='#eab308';status='⚠️ Necesita atención';bg='';}
+        else if(pct>=30){color='#f97316';status='🔥 En peligro';bg='hot';}
+        else{color='#ef4444';status='🚨 Crítico! Actúa ya!';bg='hot';}
+        thermoFill.style.background=color;
+        updatePlant(pct);
+        meterTemp.textContent='🌍 '+pct+'%'; meterTemp.style.color=color;
+        meterStatus.textContent=status; meterStatus.style.color=color;
+        document.body.className=pct>=55?'cool-bg':'warm-bg';
+        meterSection.className='meter-section'+(bg?' '+bg:'');
+    }
+
+    function updatePlant(pct){
+        let emoji,anim;
+        if(pct<=0){emoji='💀';anim='pulse 1s ease infinite';}
+        else if(pct<15){emoji='🪵';anim='none';}
+        else if(pct<30){emoji='🍂';anim='none';}
+        else if(pct<45){emoji='🌱';anim='none';}
+        else if(pct<60){emoji='🌿';anim='none';}
+        else if(pct<75){emoji='🌳';anim='none';}
+        else{emoji='🌲';anim='growPulse 2s ease-in-out infinite';}
+        plantDisplay.textContent=emoji;
+        plantDisplay.style.animation=anim;
+    }
+
+    function triggerGameOver(){
+        clearAdvance(); clearInterval(S._sortTimer); clearInterval(S._qcTimer);
+        S._catchAlive=false;
+        gameArea.style.display='none'; resultArea.style.display='block';
+        phaseName.textContent='💀 Game Over'; sndWrong();
+        setTimeout(()=>{beep(200,.35,'sawtooth');beep(150,.4,'sawtooth')},250);
+        document.querySelector('.container').style.animation='shakeHard .5s ease';
+        saveScore(0, 0);
+        resultArea.innerHTML=`
+            <div class="card active" style="text-align:center;padding:16px;">
+                <div style="font-size:3.5rem;margin-bottom:6px;animation:pulse 1s ease infinite;">💀</div>
+                <div style="font-size:1.3rem;font-weight:800;color:#dc2626;margin-bottom:4px;">¡Planeta destruido!</div>
+                <div style="font-size:.85rem;color:#475569;line-height:1.5;margin-bottom:10px;">La temperatura llegó a un punto crítico y el planeta colapsó.<br>Cada acción cuenta. Intenta de nuevo!</div>
+                <div class="result-detail" style="text-align:left;">
+                    <p><span class="label">✅ Acertadas</span><span class="val">${S.correct}</span></p>
+                    <p><span class="label">❌ Fallos</span><span class="val">${S.incorrect}</span></p>
+                    <p><span class="label">🔥 Mejor racha</span><span class="val">${S.bestStreak}</span></p>
+                    <p><span class="label">🌡️ CO₂ real actual</span><span class="val">${CLIMATE_DATA.co2ppm} ppm</span></p>
+                    <p><span class="label">🌡️ Anomalía térmica</span><span class="val">${CLIMATE_DATA.tempAnomaly}</span></p>
+                </div>
+                <div style="margin-top:10px;"><button class="btn btn-pri" onclick="restartGame()">🔄 Intentar de nuevo</button></div>
+            </div>
+        `;
+    }
+
+    function clearAdvance(){if(S.advanceTimer){clearTimeout(S.advanceTimer);S.advanceTimer=null}}
+
+    function advanceAfter(ms,fn){
+        clearAdvance();
+        const ab=document.querySelector('.auto-fill');
+        if(ab){ab.classList.remove('active');void ab.offsetWidth;ab.classList.add('active')}
+        S.advanceTimer=setTimeout(fn,ms);
+        const skipBtn=document.querySelector('.btn-skip');
+        if(skipBtn)skipBtn.onclick=()=>{clearAdvance();fn()};
+    }
+
+    function goToNextPhase(){
+        clearAdvance(); S.phaseIdx++;
+        if(S.phaseIdx<S.phases.length) renderPhaseIntro();
+        else showResults();
+    }
+
+    function goToNextQuestion(renderFn){
+        clearAdvance(); S.puzzleIdx++;
+        if(S.puzzleIdx<S._currentData.length) renderFn();
+        else { const pid=S.phases[S.phaseIdx]; S.phaseResults[pid]={...S.phaseResults[pid],done:true}; checkBadges(); goToNextPhase(); }
+    }
+
+    // ===== PHASE INTRO =====
+    function renderPhaseIntro(){
+        const pid=S.phases[S.phaseIdx]; const p=ALL_PUZZLES[pid];
+        phaseName.textContent=p.icon+' '+p.name; curSpan.textContent=S.phaseIdx+1; totSpan.textContent=S.phases.length;
+        S.puzzleIdx=0; S._currentData=null; S.answered=false;
+        gameArea.innerHTML=`
+            <div class="card active">
+                <div class="phase-intro">
+                    <div class="pi-icon">${p.icon}</div>
+                    <h2>${p.name}</h2>
+                    <p>${getPhaseDesc(pid)}</p>
+                    <div style="margin-top:12px;"><button class="btn btn-pri" id="startPhase">Comenzar</button></div>
+                </div>
+            </div>
+        `;
+        $('startPhase').addEventListener('click',()=>{
+            S.puzzleIdx=0; S._currentData=getPhaseData(pid);
+            S.phaseResults[pid]={correct:0,total:S._currentData.length||1};
+            S.answered=false; ALL_PUZZLES[pid].render();
+        });
+    }
+
+    function getPhaseDesc(pid){
+        const d={quiz:'Responde preguntas sobre cambio climático',sort:'Clasifica según su impacto ambiental',memory:'Encuentra los pares de conceptos',quick:'Responde lo más rápido posible',compare:'¿Cuál actividad contamina más?',catchco2:'Toca los contaminantes, evita lo ecológico',truefalse:'Verdadero o falso'};
+        return d[pid]||'';
+    }
+
+    function getPhaseData(pid){
+        switch(pid){
+            case 'quiz': return shuffle([...QUIZ]).slice(0,8);
+            case 'sort': return shuffle([...SORT_ITEMS]).slice(0,8);
+            case 'memory': return shuffle([...MEM_PAIRS]).slice(0,4);
+            case 'quick': return shuffle([...QUICK_QS]).slice(0,4);
+            case 'compare': return shuffle([...COMPARE]).slice(0,5);
+            case 'catchco2': return [];
+            case 'truefalse': return shuffle([...TF]).slice(0,5);
+            default: return [];
+        }
+    }
+
+    // ===== 1. QUIZ =====
+    function renderQuiz(){
+        S.answered=false; const q=S._currentData[S.puzzleIdx];
+        const letters=['A','B','C','D'];
+        gameArea.innerHTML=`<div class="card active"><div class="q-text">${q.q}</div><div class="options">${q.o.map((o,i)=>`<div class="opt" data-i="${i}"><span class="ltr">${letters[i]}</span><span>${o}</span></div>`).join('')}</div><div class="exp" id="exp"></div><div class="auto-progress"><span>Siguiente</span><div class="auto-bar"><div class="auto-fill active"></div></div><button class="btn btn-pri btn-skip" style="padding:3px 10px;font-size:.7rem;">→</button></div></div>`;
+        document.querySelectorAll('.opt').forEach(el=>el.addEventListener('click',()=>selectQuiz(parseInt(el.dataset.i))));
+    }
+    function selectQuiz(idx){
+        if(S.answered)return; S.answered=true;
+        const q=S._currentData[S.puzzleIdx]; const opts=document.querySelectorAll('.opt'); const exp=$('exp'); clearAdvance();
+        opts.forEach(el=>el.classList.add('dis'));
+        if(idx===q.c){
+            opts[idx].classList.add('correct'); S.correct++; S.streak++;
+            if(S.streak>S.bestStreak)S.bestStreak=S.streak; corrSpan.textContent=S.correct;
+            exp.className='exp show good'; exp.textContent='✅ '+q.e;
+            updateMeter(-5); sndCorrect(); showFloat('+1 🌍','#22c55e');
+            S.phaseResults.quiz.correct++; setMascot('😊','¡Correcto!','good');
+        } else {
+            opts[idx].classList.add('wrong'); opts[q.c].classList.add('correct');
+            S.incorrect++; S.streak=0; incSpan.textContent=S.incorrect;
+            exp.className='exp show bad'; exp.textContent='❌ '+q.e;
+            updateMeter(wrongDelta()); sndWrong(); setMascot('😅','Así se aprende!','bad');
+        }
+        strkSpan.textContent=S.streak; checkBadges();
+        advanceAfter(5000,()=>goToNextQuestion(renderQuiz));
+    }
+
+    // ===== 2. SORT =====
+    function renderSort(){
+        const items=S._currentData; let timeLeft=18,placed=0; S.answered=false;
+        S._sortTimer&&clearInterval(S._sortTimer);
+        gameArea.innerHTML=`<div class="card active"><div style="text-align:center;margin-bottom:6px;font-size:.75rem;color:#64748b;">⏱️ <span id="st">${timeLeft}</span>s</div><div class="sort-bins"><div class="bin bin-eco" data-t="eco"><div class="bin-label">🌿 Eco</div><div class="bin-drop" id="ecoDrop"><span class="drop-msg">Suelta aquí</span></div></div><div class="bin bin-contam" data-t="contam"><div class="bin-label">☠️ Contamina</div><div class="bin-drop" id="contamDrop"><span class="drop-msg">Suelta aquí</span></div></div></div><div id="sortItems">${items.map(it=>`<span class="s-item" draggable="true" data-eco="${it.e}" data-label="${it.l}">${it.l}</span>`).join('')}</div><div id="sfb" style="margin-top:6px;font-weight:600;text-align:center;min-height:20px;font-size:.8rem;"></div></div>`;
+        const sItems=document.querySelectorAll('.s-item'), bins=document.querySelectorAll('.bin-drop'), fdb=$('sfb');
+        sItems.forEach(item=>{item.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',item.dataset.label);e.dataTransfer.effectAllowed='move'})});
+        bins.forEach(bin=>{
+            bin.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='move';bin.closest('.bin').classList.add('drag-over')});
+            bin.addEventListener('dragleave',e=>{bin.closest('.bin').classList.remove('drag-over')});
+            bin.addEventListener('drop',e=>{e.preventDefault();bin.closest('.bin').classList.remove('drag-over');const label=e.dataTransfer.getData('text/plain');const item=document.querySelector(`.s-item[data-label="${label}"]`);if(item&&!item.classList.contains('placed')){item.classList.add('placed');item.removeAttribute('draggable');const dz=bin;const ph=dz.querySelector('.drop-msg');if(ph)ph.remove();dz.appendChild(item);placed++;fdb.textContent=placed===items.length?'✅ Todos!':`${placed}/${items.length}`;}});
+        });
+        S._sortTimer=setInterval(()=>{timeLeft--;const el=$('st');if(!el)return;el.textContent=timeLeft;if(timeLeft<=5)el.style.color='#ef4444';if(timeLeft<=0){clearInterval(S._sortTimer);fdb.textContent='⏰ Tiempo!';sItems.forEach(it=>{if(!it.classList.contains('placed')){it.style.opacity='.4';it.style.pointerEvents='none'}});finishSort()}},1000);
+        function finishSort(){
+            clearInterval(S._sortTimer); let correct=0,total=items.length;
+            document.querySelectorAll('.s-item.placed').forEach(item=>{const isEco=item.dataset.eco==='true';const binType=item.closest('.bin').dataset.t;if((isEco&&binType==='eco')||(!isEco&&binType==='contam')){item.classList.add('right-sort');correct++}else item.classList.add('wrong-sort')});
+            const pct=correct/total; let msg,delta;
+            if(pct===1){msg='🌍 ¡Clasificación perfecta!';delta=-8;sndMatch();burstConfetti()}
+            else if(pct>=.7){msg=`🌱 Bien (${correct}/${total})`;delta=-3;sndCorrect()}
+            else{msg=`💡 (${correct}/${total})`;delta=wrongDelta();sndWrong()}
+            fdb.textContent=msg;fdb.style.fontSize='.9rem'; updateMeter(delta); S.phaseResults.sort={done:true,correct,total}; checkBadges();
+            setMascot(pct===1?'🎉':'💪',msg,pct>=.7?'good':'bad');
+            const d=document.createElement('div');d.className='text-center';d.style.marginTop='6px';d.innerHTML='<button class="btn btn-pri" id="contBtn">Continuar →</button>';fdb.after(d);$('contBtn').addEventListener('click',goToNextPhase);
+        }
+    }
+
+    // ===== 3. MEMORY =====
+    function renderMemory(){
+        const pairs=S._currentData; let cards=[]; pairs.forEach((p,i)=>{cards.push({id:i*2,pid:i,text:p.a});cards.push({id:i*2+1,pid:i,text:p.b})}); cards=shuffle(cards);
+        let flipped=[],locked=false,moves=0,pairsFound=0; S.answered=false;
+        gameArea.innerHTML=`<div class="card active"><div style="text-align:center;margin-bottom:4px;font-size:.75rem;color:#64748b;">Mov: <b id="mm">0</b> | Pares: <b id="mp">0</b>/${pairs.length}</div><div class="mem-grid" id="memGrid"></div></div>`;
+        const grid=$('memGrid');
+        cards.forEach((c,i)=>{const d=document.createElement('div');d.className='mem-card';d.dataset.idx=i;d.innerHTML=`<div class="mem-inner mem-front"></div><div class="mem-inner mem-back">${c.text}</div>`;d.addEventListener('click',()=>flipCard(i));grid.appendChild(d)});
+        function flipCard(idx){if(locked)return;const el=grid.children[idx];if(el.classList.contains('flip')||el.classList.contains('match'))return;el.classList.add('flip');beep(660,.06);flipped.push(idx);if(flipped.length===2){locked=true;moves++;$('mm').textContent=moves;const a=cards[flipped[0]],b=cards[flipped[1]];if(a.pid===b.pid&&flipped[0]!==flipped[1]){setTimeout(()=>{grid.children[flipped[0]].classList.add('match');grid.children[flipped[1]].classList.add('match');pairsFound++;$('mp').textContent=pairsFound;flipped=[];locked=false;sndMatch();if(pairsFound===pairs.length){S.phaseResults.memory={done:true,moves};updateMeter(-4);setMascot('🧠','Memoria completa!','good');checkBadges();burstConfetti();const d=document.createElement('div');d.className='text-center';d.style.marginTop='6px';d.innerHTML='<button class="btn btn-pri" id="memCont">Continuar →</button>';grid.after(d);$('memCont').addEventListener('click',goToNextPhase)}},350)}else{setTimeout(()=>{grid.children[flipped[0]].classList.remove('flip');grid.children[flipped[1]].classList.remove('flip');flipped=[];locked=false},650)}}}
+    }
+
+    // ===== 4. QUICK =====
+    function renderQuick(){S.answered=false;const qs=S._currentData;let qIdx=0,timeLeft=12;S._qcTimer&&clearInterval(S._qcTimer);let qcCorrect=0;
+        function showQ(){if(qIdx>=qs.length){finishQ();return;}const q=qs[qIdx];S.answered=false;gameArea.innerHTML=`<div class="card active"><div style="text-align:center;font-size:1.4rem;font-weight:800;margin-bottom:6px;" id="qct">${timeLeft}</div><div class="q-text" style="text-align:center;">${q.q}</div><div class="options" style="max-width:320px;margin:0 auto;">${q.o.map((o,i)=>`<div class="opt" data-i="${i}"><span class="ltr">${String.fromCharCode(65+i)}</span><span>${o}</span></div>`).join('')}</div><div class="exp" id="exp"></div></div>`;document.querySelectorAll('.opt').forEach(el=>el.addEventListener('click',()=>{if(S.answered)return;S.answered=true;document.querySelectorAll('.opt').forEach(e=>e.classList.add('dis'));const idx=parseInt(el.dataset.i);if(idx===q.c){el.classList.add('correct');S.correct++;corrSpan.textContent=S.correct;sndCorrect();showFloat('⚡+1','#eab308');qcCorrect++}else{el.classList.add('wrong');document.querySelector(`.opt[data-i="${q.c}"]`).classList.add('correct');S.incorrect++;incSpan.textContent=S.incorrect;sndWrong()}setTimeout(()=>{qIdx++;showQ()},400)}));}
+        function finishQ(){clearInterval(S._qcTimer);S.phaseResults.quick={done:true,correct:qcCorrect,total:qs.length};checkBadges();const pct=qcCorrect/qs.length;updateMeter(pct>=.7?-4:wrongDelta());setMascot(pct>=.7?'⚡':'💪',pct>=.7?'Buen ritmo!':'Sigue practicando',pct>=.7?'good':'bad');if(pct===1)burstConfetti();gameArea.innerHTML=`<div class="card active" style="text-align:center;padding:16px;"><div style="font-size:1.8rem;margin-bottom:6px;">⚡</div><div style="font-size:1rem;font-weight:600;color:#1e293b;">${qcCorrect}/${qs.length} correctas</div><div style="margin-top:10px;"><button class="btn btn-pri" id="qcCont">Continuar →</button></div></div>`;$('qcCont').addEventListener('click',goToNextPhase);}
+        S._qcTimer=setInterval(()=>{timeLeft--;const el=$('qct');if(el){el.textContent=timeLeft;el.style.color=timeLeft<=5?'#ef4444':'#1e293b'}if(timeLeft<=0){clearInterval(S._qcTimer);finishQ()}},1000);showQ();
+    }
+
+    // ===== 5. COMPARE =====
+    function renderCompare(){
+        S.answered=false; const items=S._currentData; const item=items[S.puzzleIdx];
+        gameArea.innerHTML=`<div class="card active"><div style="text-align:center;margin-bottom:6px;font-weight:600;font-size:.85rem;color:#1e293b;">🔥 ¿Qué contamina MÁS?</div><div style="position:relative;max-width:360px;margin:0 auto;"><div class="cmp-grid"><div class="cmp-item" data-i="0"><div class="cmp-icon">${item.a.i}</div><div class="cmp-label">${item.a.l}</div></div><div class="cmp-item" data-i="1"><div class="cmp-icon">${item.b.i}</div><div class="cmp-label">${item.b.l}</div></div></div><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#f1f5f9;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.8rem;color:#64748b;">VS</div></div><div class="exp" id="exp"></div><div class="auto-progress"><span>Siguiente</span><div class="auto-bar"><div class="auto-fill active"></div></div><button class="btn btn-pri btn-skip" style="padding:3px 10px;font-size:.7rem;">→</button></div></div>`;
+        document.querySelectorAll('.cmp-item').forEach(el=>el.addEventListener('click',()=>selectCompare(parseInt(el.dataset.i))));
+    }
+    function selectCompare(idx){if(S.answered)return;S.answered=true;const item=S._currentData[S.puzzleIdx];const opts=document.querySelectorAll('.cmp-item');clearAdvance();opts.forEach(el=>el.classList.add('dis'));const exp=$('exp');if(idx===item.c){opts[idx].classList.add('correct');S.correct++;S.streak++;if(S.streak>S.bestStreak)S.bestStreak=S.streak;corrSpan.textContent=S.correct;exp.className='exp show good';exp.textContent='✅ '+item.e;updateMeter(-5);sndCorrect();showFloat('+1 🌍','#22c55e');S.phaseResults.compare.correct++;setMascot('😊','Bien!','good')}else{opts[idx].classList.add('wrong');opts[item.c].classList.add('correct');S.incorrect++;S.streak=0;incSpan.textContent=S.incorrect;exp.className='exp show bad';exp.textContent='❌ '+item.e;updateMeter(wrongDelta());sndWrong();setMascot('😅','Ahora lo sabes!','bad')}strkSpan.textContent=S.streak;checkBadges();advanceAfter(5000,()=>goToNextQuestion(renderCompare))}
+
+    // ===== 6. CAPTURA CO₂ =====
+    function renderCatchCO2(){
+        S.answered=false; S._catchAlive=true;
+        const ITEMS=[{e:'💨',l:'CO₂',b:true},{e:'🏭',l:'Fábrica',b:true},{e:'🚗',l:'Auto',b:true},{e:'🌳',l:'Árbol',b:false},{e:'☀️',l:'Solar',b:false},{e:'🚲',l:'Bici',b:false}];
+        let score=0,timeLeft=18;
+        gameArea.innerHTML=`<div class="card active"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:.78rem;"><span>⏱️ <b id="ct">${timeLeft}</b>s</span><span>🎯 <b id="cs">0</b></span><span style="font-size:.7rem;color:#64748b;">Toca 💨🏭🚗</span></div><div id="catchArea"></div><div id="cfb" style="margin-top:6px;font-weight:600;text-align:center;min-height:20px;font-size:.82rem;color:#64748b;">Atrapa los contaminantes!</div></div>`;
+        const area=$('catchArea'), timeSpan=$('ct'),scoreSpan=$('cs'),fb=$('cfb');
+        let style=document.createElement('style');style.textContent=`@keyframes floatC{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}`;document.head.appendChild(style);
+        function spawnItem(){if(!S._catchAlive||timeLeft<=0)return;const t=ITEMS[Math.floor(Math.random()*ITEMS.length)];const el=document.createElement('div');el.textContent=t.e;el.dataset.bad=t.b;el.style.cssText=`position:absolute;font-size:2rem;cursor:pointer;user-select:none;left:${Math.random()*80+5}%;top:${Math.random()*70+5}%;transition:transform .1s,opacity .3s;animation:floatC ${Math.random()*2+2}s ease-in-out infinite;filter:drop-shadow(0 2px 4px rgba(0,0,0,.12));`;el.addEventListener('click',(e)=>{e.stopPropagation();if(!S._catchAlive||el._clicked)return;el._clicked=true;if(t.b){score++;el.textContent='💥';setTimeout(()=>{if(el.parentNode)el.remove()},150);sndCorrect();showFloat('+1','#22c55e')}else{score=Math.max(0,score-1);el.textContent='😱';setTimeout(()=>{if(el.parentNode)el.remove()},250);sndWrong();showFloat('-1','#ef4444')}scoreSpan.textContent=score});area.appendChild(el);setTimeout(()=>{if(el.parentNode&&!el._clicked){el.style.opacity='0';setTimeout(()=>{if(el.parentNode)el.remove()},300)}},2500);setTimeout(()=>S._catchAlive&&spawnItem(),Math.random()*700+300);}
+        spawnItem();
+        S._catchTimer=setInterval(()=>{timeLeft--;timeSpan.textContent=timeLeft;if(timeLeft<=5)timeSpan.style.color='#ef4444';if(timeLeft<=0){clearInterval(S._catchTimer);S._catchAlive=false;setTimeout(()=>{area.innerHTML='';finishCatch()},300)}},1000);
+        function finishCatch(){S.phaseResults.catchco2={done:true,score};let msg,delta;if(score>=15){msg='🌪️ '+(plantName||'')+' capturó muchos!';delta=-8;burstConfetti();setMascot('🎉','Increíble!','good')}else if(score>=8){msg='🌱 '+score+' capturados';delta=-4;sndCorrect();setMascot('😊','Buen reflejo!','good')}else{msg='💡 '+score+' capturados';delta=wrongDelta();sndWrong();setMascot('💪','A la próxima!','bad')}fb.textContent=msg;fb.style.fontSize='.9rem';updateMeter(delta);checkBadges();const d=document.createElement('div');d.className='text-center';d.style.marginTop='6px';d.innerHTML='<button class="btn btn-pri" id="ccCont">Continuar →</button>';fb.after(d);$('ccCont').addEventListener('click',goToNextPhase);}
+    }
+
+    // ===== 7. TRUE/FALSE =====
+    function renderTF(){
+        S.answered=false; const item=S._currentData[S.puzzleIdx];
+        gameArea.innerHTML=`<div class="card active"><div class="q-text" style="text-align:center;">${item.s}</div><div style="display:flex;gap:10px;justify-content:center;max-width:280px;margin:0 auto;"><div class="opt" data-v="true" style="flex:1;justify-content:center;font-weight:700;padding:12px;font-size:.9rem;">✅ Verdadero</div><div class="opt" data-v="false" style="flex:1;justify-content:center;font-weight:700;padding:12px;font-size:.9rem;">❌ Falso</div></div><div class="exp" id="exp"></div><div class="auto-progress"><span>Siguiente</span><div class="auto-bar"><div class="auto-fill active"></div></div><button class="btn btn-pri btn-skip" style="padding:3px 10px;font-size:.7rem;">→</button></div></div>`;
+        document.querySelectorAll('.opt').forEach(el=>el.addEventListener('click',()=>{if(S.answered)return;S.answered=true;const val=el.dataset.v==='true';const opts=document.querySelectorAll('.opt');clearAdvance();opts.forEach(e=>e.classList.add('dis'));const exp=$('exp');if(val===item.a){el.classList.add('correct');S.correct++;S.streak++;if(S.streak>S.bestStreak)S.bestStreak=S.streak;corrSpan.textContent=S.correct;exp.className='exp show good';exp.textContent='✅ '+item.e;updateMeter(-5);sndCorrect();showFloat('+1 🌍','#22c55e');S.phaseResults.truefalse.correct++;setMascot('😊','Cierto!','good')}else{el.classList.add('wrong');document.querySelector(`.opt[data-v="${item.a}"]`).classList.add('correct');S.incorrect++;S.streak=0;incSpan.textContent=S.incorrect;exp.className='exp show bad';exp.textContent='❌ '+item.e;updateMeter(wrongDelta());sndWrong();setMascot('😅','Ahora lo sabes!','bad')}strkSpan.textContent=S.streak;checkBadges();advanceAfter(5000,()=>goToNextQuestion(renderTF))}));
+    }
+
+    // ===== RESULTS =====
+    function showResults(){
+        clearAdvance(); gameArea.style.display='none'; resultArea.style.display='block';
+        phaseName.textContent='🎉 Final'; sndFinish();
+        let totalCorrect=0,totalPossible=0;
+        const phaseEntries=[{id:'quiz',max:8},{id:'sort',max:1},{id:'memory',max:1},{id:'quick',max:1},{id:'compare',max:5},{id:'catchco2',max:1},{id:'truefalse',max:5}];
+        phaseEntries.forEach(pe=>{const r=S.phaseResults[pe.id];if(r&&r.done){if(pe.id==='quiz'||pe.id==='compare'||pe.id==='truefalse')totalCorrect+=r.correct/pe.max;else totalCorrect+=1;totalPossible+=1}});
+        const pct=totalPossible>0?totalCorrect/totalPossible:0;
+        let icon,titleClass,title,msg;
+        if(pct>=.85){icon='🌍';title='Excelente! Eres un héroe!';titleClass='excellent';msg='Conoces muy bien el cambio climático.';burstConfetti()}
+        else if(pct>=.55){icon='🌱';title='Buen trabajo!';titleClass='good';msg='Vas por buen camino. Sigue aprendiendo!';}
+        else{icon='💡';title='Sigue aprendiendo!';titleClass='keep-learning';msg='Cada vez sabes más. El planeta te necesita!';}
+
+        saveScore(1, pct*100);
+        const earned=S.badges.length;
+
+        let detail='';
+        phaseEntries.forEach(pe=>{const r=S.phaseResults[pe.id];const icon=ALL_PUZZLES[pe.id]?.icon||'';const name=ALL_PUZZLES[pe.id]?.name||pe.id;if(r&&r.done){if(pe.id==='memory')detail+=`<p><span class="label">${icon} ${name}</span><span class="val">${r.moves} movs</span></p>`;else if(pe.id==='compare'||pe.id==='quiz'||pe.id==='truefalse')detail+=`<p><span class="label">${icon} ${name}</span><span class="val">${r.correct}/${pe.max}</span></p>`;else detail+=`<p><span class="label">${icon} ${name}</span><span class="val">✅</span></p>`}});
+
+        const rank=getRanking();
+        const rankHtml=rank.length?`<details style="margin:8px 0;"><summary style="cursor:pointer;font-weight:600;font-size:.8rem;color:#0ea5e9;">🏆 Mejores puntuaciones (${rank.length})</summary>${renderRanking()}</details>`:'';
+        const rankPos=rank.findIndex(r=>r.score===Math.round(pct*100)&&r.plantName===plantName)+1;
+
+        resultArea.innerHTML=`
+            <div class="card active">
+                <div class="result-icon">${icon}</div>
+                <div class="result-title ${titleClass}">${title}</div>
+                <div class="result-score">${Math.round(pct*100)}%${rankPos>0&&rankPos<=3?` <span style="font-size:1rem;">(#${rankPos})</span>`:''}</div>
+                <div class="result-text">${msg}</div>
+                ${rankHtml}
+                <div class="result-detail">${detail}
+                    <p><span class="label">🔥 Mejor racha</span><span class="val">${S.bestStreak}</span></p>
+                    <p><span class="label">🏅 Insignias</span><span class="val">${earned}/${BADGE_DEFS.length}</span></p>
+                    <p><span class="label">🌍 Salud final</span><span class="val">${meterTemp.textContent}</span></p>
+                    <p><span class="label">🌡️ CO₂ real actual</span><span class="val">${CLIMATE_DATA.co2ppm} ppm</span></p>
+                    <p><span class="label">🌡️ Anomalía térmica</span><span class="val">${CLIMATE_DATA.tempAnomaly}</span></p>
+                    <p><span class="label">🌱 Preindustrial</span><span class="val">${CLIMATE_DATA.co2Preindustrial} ppm</span></p>
+                </div>
+                <div class="text-center"><button class="btn btn-pri" onclick="restartGame()">🔄 Jugar de nuevo</button></div>
+            </div>
+        `;
+        if(earned===BADGE_DEFS.length)burstConfetti();
+    }
+
+    // ===== RESTART =====
+    function restartGame(){
+        clearAdvance(); clearInterval(S._sortTimer); clearInterval(S._qcTimer); S._catchAlive=false;
+        Object.assign(S,{correct:0,incorrect:0,streak:0,bestStreak:0,temp:35,badges:[],phaseIdx:0,phases:[],phaseResults:{},advanceTimer:null,puzzleIdx:0,answered:false,_gameOver:false});
+        corrSpan.textContent='0'; incSpan.textContent='0'; strkSpan.textContent='0';
+        document.querySelectorAll('.badge').forEach(b=>b.classList.remove('unlocked'));
+        gameArea.style.display='block'; resultArea.style.display='none';
+        updateMeter(0); setMascot('🌳','¡Otra vez! '+(plantName||'mi bosque')+' te necesita 🌍','');
+        initGame();
+    }
+
+    // ===== INIT =====
+    function initGame(){
+        const pool=shuffle(Object.keys(ALL_PUZZLES)); const others=pool.filter(p=>p!=='quiz');
+        S.phases=['quiz',...others.slice(0,4)]; totSpan.textContent=S.phases.length;
+        S.phaseResults={}; S.phaseIdx=0; renderPhaseIntro();
+    }
+
+    function burstConfetti(){
+        const colors=['#22c55e','#0ea5e9','#eab308','#ef4444','#a855f7'];
+        for(let i=0;i<35;i++){const el=document.createElement('div');const s=document.createElement('style');const r=Math.random();el.style.cssText=`position:fixed;width:${r*7+3}px;height:${r*7+3}px;top:-10px;left:${Math.random()*100}vw;z-index:999;pointer-events:none;background:${colors[Math.floor(Math.random()*colors.length)]};border-radius:${r>.5?'50%':'2px'}`;s.textContent=`@keyframes c${i}{0%{transform:translateY(0) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(${r*720}deg);opacity:0}}`;el.style.animation=`c${i} ${r*2+2}s linear forwards`;document.head.appendChild(s);document.body.appendChild(el);setTimeout(()=>{el.remove();s.remove()},3500)}
+    }
+
+    // ===== THEORY SLIDES =====
+    const THEORY = [
+        {
+            icon:'🌍', title:'¿Qué es el cambio climático?',
+            text:'El cambio climático es el <b>calentamiento de la Tierra</b> causado por los gases que atrapan el calor, como el CO₂. La temperatura del planeta ha subido <b>~1.2°C</b> desde el siglo XIX. ¡Así se ve nuestro planeta calentándose!',
+            graphic: `<div class="ts-world">🌍</div><div style="font-size:1rem;margin-top:4px;color:#ef4444;font-weight:700;">+1.2°C</div>`,
+            fact:'🌡️ Los 10 años más cálidos registrados ocurrieron todos después del 2010.'
+        },
+        {
+            icon:'🔥', title:'El efecto invernadero',
+            text:'Los rayos del sol calientan la Tierra. Parte del calor se refleja, pero los <b>gases de efecto invernadero</b> (como el CO₂) atrapan parte de ese calor, como una cobija. ¡Demasiada cobija está sobrecalentando el planeta!',
+            graphic: `<div style="display:flex;align-items:center;gap:8px;justify-content:center;">
+                <div style="font-size:2.5rem;">☀️</div>
+                <div style="font-size:1.2rem;">→</div>
+                <div style="font-size:2.5rem;">🌍</div>
+                <div style="font-size:1.2rem;">→</div>
+                <div style="display:flex;flex-direction:column;align-items:center;">
+                    <div style="font-size:1.8rem;opacity:.6;">💨</div>
+                    <div style="font-size:1.8rem;opacity:.8;">💨</div>
+                    <div style="font-size:1.8rem;">💨</div>
+                    <div style="font-size:.55rem;color:#64748b;margin-top:2px;">CO₂ atrapa el calor</div>
+                </div>
+            </div>`,
+            fact:'💨 El CO₂ puede permanecer en la atmósfera cientos de años.'
+        },
+        {
+            icon:'🏭', title:'¿Qué causa el cambio climático?',
+            text:'Las principales actividades humanas que generan gases de efecto invernadero son:',
+            graphic: `<div class="ts-row">
+                <div class="ts-card"><div class="tc-icon">🏭</div><div class="tc-label">Fábricas</div></div>
+                <div class="ts-card"><div class="tc-icon">🚗</div><div class="tc-label">Autos</div></div>
+                <div class="ts-card"><div class="tc-icon">🔥</div><div class="tc-label">Carbón</div></div>
+                <div class="ts-card"><div class="tc-icon">🌳</div><div class="tc-label">Deforestación</div></div>
+                <div class="ts-card"><div class="tc-icon">🐄</div><div class="tc-label">Ganadería</div></div>
+            </div>
+            <div style="margin-top:8px;">
+                <div class="ts-graphic">
+                    <div class="ts-bar"><span>76%</span><div style="width:32px;height:76px;background:#94a3b8;border-radius:6px 6px 0 0;"></div><div class="bl">CO₂</div></div>
+                    <div class="ts-bar"><span>16%</span><div style="width:32px;height:50px;background:#22c55e;border-radius:6px 6px 0 0;"></div><div class="bl">Metano</div></div>
+                    <div class="ts-bar"><span>6%</span><div style="width:32px;height:30px;background:#0ea5e9;border-radius:6px 6px 0 0;"></div><div class="bl">Otros</div></div>
+                </div>
+            </div>`,
+            fact:'🐄 La ganadería produce ~14.5% de todos los gases de efecto invernadero.'
+        },
+        {
+            icon:'🌊', title:'Consecuencias del cambio climático',
+            text:'El calentamiento global ya está causando graves problemas en todo el mundo:',
+            graphic: `<div class="ts-row">
+                <div class="ts-card"><div class="tc-icon">🌊</div><div class="tc-label">Mar sube 3mm/año</div></div>
+                <div class="ts-card"><div class="tc-icon">🌡️</div><div class="tc-label">Olas de calor</div></div>
+                <div class="ts-card"><div class="tc-icon">🌪️</div><div class="tc-label">Tormentas fuertes</div></div>
+            </div>
+            <div class="ts-row">
+                <div class="ts-card"><div class="tc-icon">🧊</div><div class="tc-label">Glaciares se derriten</div></div>
+                <div class="ts-card"><div class="tc-icon">🔥</div><div class="tc-label">Incendios</div></div>
+                <div class="ts-card"><div class="tc-icon">🐻</div><div class="tc-label">Especies en peligro</div></div>
+            </div>`,
+            fact:'🧊 Groenlandia pierde ~260 mil millones de toneladas de hielo al año.'
+        },
+        {
+            icon:'🌱', title:'Soluciones para el planeta',
+            text:'Hay muchas cosas que podemos hacer para frenar el cambio climático. ¡Todos podemos ayudar!',
+            graphic: `<div class="ts-row">
+                <div class="ts-card"><div class="tc-icon">☀️</div><div class="tc-label">Energía solar</div></div>
+                <div class="ts-card"><div class="tc-icon">💨</div><div class="tc-label">Energía eólica</div></div>
+                <div class="ts-card"><div class="tc-icon">♻️</div><div class="tc-label">Reciclar</div></div>
+                <div class="ts-card"><div class="tc-icon">🌳</div><div class="tc-label">Plantar árboles</div></div>
+            </div>
+            <div style="margin-top:8px;">
+                <div style="display:flex;align-items:center;gap:6px;justify-content:center;font-size:.8rem;color:#475569;">
+                    <span>Energías renovables</span>
+                    <div style="flex:1;max-width:150px;height:12px;background:#e2e8f0;border-radius:6px;overflow:hidden;">
+                        <div style="height:100%;width:30%;background:#22c55e;border-radius:6px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#15803d;">30%</span>
+                </div>
+                <div style="font-size:.65rem;color:#64748b;margin-top:2px;">de la energía mundial en 2023</div>
+            </div>`,
+            fact:'☀️ La energía solar es ahora la fuente de electricidad más barata de la historia.'
+        },
+        {
+            icon:'☀️', title:'Energías renovables',
+            text:'Las energías renovables no se agotan y no producen CO₂. Son nuestras mejores aliadas contra el cambio climático:',
+            graphic: `<div class="ts-row" style="max-width:380px;margin:8px auto;">
+                <div class="ts-card"><div class="tc-icon">☀️</div><div class="tc-label">Solar</div></div>
+                <div class="ts-card"><div class="tc-icon">💨</div><div class="tc-label">Eólica</div></div>
+                <div class="ts-card"><div class="tc-icon">🌊</div><div class="tc-label">Hidráulica</div></div>
+                <div class="ts-card"><div class="tc-icon">🌋</div><div class="tc-label">Geotérmica</div></div>
+            </div>
+            <div style="font-size:.8rem;color:#0c4a6e;background:#e0f2fe;padding:8px 14px;border-radius:8px;max-width:400px;margin:4px auto;">
+                💡 Dato clave: Las renovables ya superan al carbón en generación de electricidad global.
+            </div>`,
+            fact:'🔋 Un aerogenerador grande puede alimentar hasta 1.400 hogares.'
+        },
+        {
+            icon:'🌳', title:'Tu huella de carbono',
+            text:'La <b>huella de carbono</b> mide cuántos gases de efecto invernadero produces con tus actividades diarias:',
+            graphic: `<div style="display:flex;flex-direction:column;gap:6px;max-width:380px;margin:6px auto;">
+                <div style="display:flex;align-items:center;gap:6px;font-size:.75rem;">
+                    <span>🚗 10 km en auto</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:70%;background:#ef4444;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#b91c1c;">Alta</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:.75rem;">
+                    <span>🚲 10 km en bici</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:2%;background:#22c55e;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#15803d;">Cero</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:.75rem;">
+                    <span>🥩 1 kg de carne</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:90%;background:#ef4444;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#b91c1c;">Muy alta</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:.75rem;">
+                    <span>🥦 1 kg verduras</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:8%;background:#22c55e;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#15803d;">Baja</span>
+                </div>
+            </div>`,
+            fact:'✈️ Un vuelo de ida y vuelta a Nueva York genera ~2.5 toneladas de CO₂ por persona.'
+        },
+        {
+            icon:'💪', title:'¿Qué puedes hacer TÚ?',
+            text:'¡Tú también puedes ayudar al planeta! Cada pequeña acción cuenta:',
+            graphic: `<div class="ts-row" style="max-width:360px;">
+                <div class="ts-card"><div class="tc-icon">🚲</div><div class="tc-label">Camina o usa bici</div></div>
+                <div class="ts-card"><div class="tc-icon">💡</div><div class="tc-label">Apaga luces</div></div>
+                <div class="ts-card"><div class="tc-icon">♻️</div><div class="tc-label">Recicla</div></div>
+                <div class="ts-card"><div class="tc-icon">🌳</div><div class="tc-label">Planta árboles</div></div>
+            </div>
+            <div class="ts-row" style="max-width:360px;">
+                <div class="ts-card"><div class="tc-icon">🚰</div><div class="tc-label">Ahorra agua</div></div>
+                <div class="ts-card"><div class="tc-icon">🥦</div><div class="tc-label">Come más verduras</div></div>
+                <div class="ts-card"><div class="tc-icon">📚</div><div class="tc-label">Aprende y comparte</div></div>
+            </div>
+            <div style="margin-top:8px;font-size:.9rem;font-weight:700;color:#15803d;background:#d1fae5;padding:10px 16px;border-radius:10px;">
+                🌍 ¡Juntos podemos salvar el planeta!
+            </div>`,
+            fact:'🌳 Un solo árbol adulto absorbe ~22 kg de CO₂ al año.'
+        },
+        {
+            icon:'🤝', title:'El Acuerdo de París',
+            text:'En 2015, <b>196 países</b> firmaron el Acuerdo de París, un compromiso mundial para limitar el calentamiento a <b>1.5°C</b>. Cada país se compromete a reducir sus emisiones y a revisar sus metas cada 5 años.',
+            graphic:`<div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
+                <div style="font-size:2.5rem;">🤝</div>
+                <div style="font-size:.9rem;color:#475569;max-width:200px;">196 países se comprometieron a cuidar el planeta</div>
+                <div style="font-size:2.5rem;">🌍</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin-top:4px;font-size:.8rem;color:#0c4a6e;">
+                <span>🎯 Meta:</span>
+                <div style="flex:1;max-width:120px;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                    <div style="height:100%;width:40%;background:#0ea5e9;border-radius:5px;"></div>
+                </div>
+                <span style="font-weight:700;">Máximo +1.5°C</span>
+            </div>`,
+            fact:'🇨🇴 Colombia fue uno de los primeros países en firmar el Acuerdo de París.'
+        },
+        {
+            icon:'⚖️', title:'Justicia climática',
+            text:'La <b>justicia climática</b> reconoce que los países ricos han emitido la mayor parte del CO₂ histórico, pero los países pobres sufren más las consecuencias (sequías, inundaciones) y tienen menos recursos para adaptarse.',
+            graphic:`<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
+                <div style="text-align:center;">
+                    <div style="font-size:2.5rem;">🏭</div>
+                    <div style="font-size:.6rem;color:#64748b;">Países ricos<br><b style="color:#b91c1c;">Más emisiones</b></div>
+                </div>
+                <div style="font-size:1.5rem;color:#94a3b8;">→</div>
+                <div style="text-align:center;">
+                    <div style="font-size:2.5rem;">🌊</div>
+                    <div style="font-size:.6rem;color:#64748b;">Países pobres<br><b style="color:#d97706;">Más afectados</b></div>
+                </div>
+            </div>
+            <div style="font-size:.8rem;color:#475569;background:#fef3c7;padding:8px 14px;border-radius:8px;margin:6px;text-align:left;">
+                ⚖️ Los países desarrollados deben apoyar a los países vulnerables con financiamiento y tecnología para enfrentar el cambio climático.
+            </div>`,
+            fact:'🌍 África solo emite ~4% del CO₂ mundial, pero es el continente más vulnerable al cambio climático.'
+        },
+        {
+            icon:'⚡', title:'Puntos de no retorno (Tipping Points)',
+            text:'Un <b>punto de no retorno</b> es un límite que, al cruzarse, causa cambios irreversibles en el clima. Si seguimos calentando el planeta, podemos alcanzar estos puntos y ya no habrá vuelta atrás.',
+            graphic:`<div style="display:flex;flex-direction:column;gap:6px;max-width:360px;margin:6px auto;">
+                <div style="display:flex;align-items:center;gap:6px;font-size:.75rem;background:#fef2f2;padding:6px 10px;border-radius:8px;">
+                    <span style="font-size:1.2rem;">🧊</span>
+                    <span style="color:#475569;">Groenlandia se derrite</span>
+                    <span style="margin-left:auto;font-weight:700;color:#b91c1c;">⚠️</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:.75rem;background:#fef2f2;padding:6px 10px;border-radius:8px;">
+                    <span style="font-size:1.2rem;">🌳</span>
+                    <span style="color:#475569;">Amazonía se convierte en sabana</span>
+                    <span style="margin-left:auto;font-weight:700;color:#b91c1c;">⚠️</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:.75rem;background:#fef2f2;padding:6px 10px;border-radius:8px;">
+                    <span style="font-size:1.2rem;">❄️</span>
+                    <span style="color:#475569;">Hielo marino del Ártico desaparece</span>
+                    <span style="margin-left:auto;font-weight:700;color:#b91c1c;">⚠️</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:.75rem;background:#fef2f2;padding:6px 10px;border-radius:8px;">
+                    <span style="font-size:1.2rem;">🌊</span>
+                    <span style="color:#475569;">Corrientes oceánicas colapsan</span>
+                    <span style="margin-left:auto;font-weight:700;color:#b91c1c;">⚠️</span>
+                </div>
+            </div>`,
+            fact:'🌡️ Si cruzamos 1.5°C de calentamiento, podríamos activar múltiples puntos de no retorno.'
+        },
+        {
+            icon:'🌳', title:'Deforestación y Amazonía',
+            text:'La <b>Amazonía</b> es el bosque tropical más grande del mundo y un pulmón vital para el planeta. La principal causa de su destrucción es la <b>agricultura y ganadería extensiva</b>.',
+            graphic:`<div class="ts-row" style="max-width:360px;">
+                <div class="ts-card"><div class="tc-icon">🌳</div><div class="tc-label">Bosque vivo<br><span style="font-size:.55rem;">Absorbe CO₂</span></div></div>
+                <div style="font-size:1.2rem;color:#ef4444;display:flex;align-items:center;">→</div>
+                <div class="ts-card" style="border-color:#ef4444;"><div class="tc-icon">🪵</div><div class="tc-label">Bosque talado<br><span style="font-size:.55rem;color:#b91c1c;">Emite CO₂</span></div></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin:6px 0;font-size:.75rem;color:#475569;">
+                <span>🌳 Amazonía</span>
+                <div style="flex:1;max-width:150px;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                    <div style="height:100%;width:17%;background:#22c55e;border-radius:5px;"></div>
+                </div>
+                <span style="font-weight:700;color:#15803d;">17% deforestado</span>
+            </div>
+            <div style="font-size:.75rem;color:#475569;background:#f0f9ff;padding:8px 12px;border-radius:8px;">
+                🌎 La Amazonía produce ~20% del oxígeno del mundo. ¡Hay que protegerla!
+            </div>`,
+            fact:'🔥 Cada minuto se pierde un área de bosque equivalente a 3 canchas de fútbol en la Amazonía.'
+        },
+        {
+            icon:'♻️', title:'Gestión ambiental: Reduce, Reusa, Recicla',
+            text:'La <b>gestión ambiental</b> son las acciones que tomamos para cuidar el planeta. La regla de las <b>3R</b> (Reducir, Reusar, Reciclar) nos ayuda a contaminar menos y aprovechar mejor los recursos.',
+            graphic:`<div class="ts-row" style="max-width:360px;">
+                <div class="ts-card" style="border-color:#22c55e;background:#f0fdf4;">
+                    <div class="tc-icon">⬇️</div>
+                    <div class="tc-label" style="color:#15803d;">Reducir</div>
+                    <div style="font-size:.55rem;color:#475569;">Consume menos</div>
+                </div>
+                <div class="ts-card" style="border-color:#0ea5e9;background:#f0f9ff;">
+                    <div class="tc-icon">🔄</div>
+                    <div class="tc-label" style="color:#0c4a6e;">Reusar</div>
+                    <div style="font-size:.55rem;color:#475569;">Usa de nuevo</div>
+                </div>
+                <div class="ts-card" style="border-color:#f59e0b;background:#fef3c7;">
+                    <div class="tc-icon">♻️</div>
+                    <div class="tc-label" style="color:#92400e;">Reciclar</div>
+                    <div style="font-size:.55rem;color:#475569;">Transforma</div>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;font-size:.75rem;color:#475569;margin:4px 0;">
+                <span>📦 Plástico reciclado</span>
+                <div style="flex:1;max-width:100px;height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden;">
+                    <div style="height:100%;width:9%;background:#f59e0b;border-radius:4px;"></div>
+                </div>
+                <span style="font-size:.6rem;color:#64748b;">Solo 9% se recicla</span>
+            </div>
+            <div style="font-size:.7rem;color:#475569;background:#ecfdf5;padding:6px 12px;border-radius:8px;max-width:400px;margin:2px auto;">
+                🌱 La <b>economía circular</b> busca que los materiales se reutilicen una y otra vez, como en la naturaleza.
+            </div>`,
+            fact:'♻️ Reciclar una lata de aluminio ahorra suficiente energía para tener un TV encendido por 3 horas.'
+        },
+        {
+            icon:'🌿', title:'¿Qué es la gestión ambiental?',
+            text:'La <b>gestión ambiental</b> son todas las acciones que tomamos para proteger el planeta y sus recursos. Así como cuidas tu cuarto o tu casa, la gestión ambiental es <b>cuidar nuestra casa grande: la Tierra</b>.',
+            graphic:`<div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;max-width:500px;">
+                <div class="ts-card" style="border-color:#22c55e;background:#f0fdf4;">
+                    <div class="tc-icon">🔍</div>
+                    <div class="tc-label">Diagnosticar<br><span style="font-size:.6rem;color:#64748b;">¿Qué daña el planeta?</span></div>
+                </div>
+                <div style="font-size:1.2rem;color:#94a3b8;">→</div>
+                <div class="ts-card" style="border-color:#0ea5e9;background:#f0f9ff;">
+                    <div class="tc-icon">📋</div>
+                    <div class="tc-label">Planificar<br><span style="font-size:.6rem;color:#64748b;">¿Cómo solucionarlo?</span></div>
+                </div>
+                <div style="font-size:1.2rem;color:#94a3b8;">→</div>
+                <div class="ts-card" style="border-color:#f59e0b;background:#fef3c7;">
+                    <div class="tc-icon">⚡</div>
+                    <div class="tc-label">Actuar<br><span style="font-size:.6rem;color:#64748b;">¡Hacerlo realidad!</span></div>
+                </div>
+            </div>
+            <div style="font-size:.9rem;color:#334155;background:#d1fae5;padding:10px 16px;border-radius:10px;max-width:500px;margin:6px auto;">
+                🌍 <b>Gestión ambiental + clima:</b> Cada acción de gestión ambiental (reciclar, ahorrar energía, plantar árboles) ayuda a reducir el CO₂ y frenar el calentamiento global.
+            </div>`,
+            fact:'📊 La gestión ambiental también la hacen las empresas y gobiernos. Una empresa con buena gestión ambiental reduce su huella de carbono hasta en un 50%.'
+        },
+        {
+            icon:'🔄', title:'Economía circular vs. Economía lineal',
+            text:'Antes usábamos el modelo <b>lineal</b>: extraer, usar y tirar. Eso genera montañas de basura y emite mucho CO₂. La <b>economía circular</b> imita a la naturaleza: todo se reutiliza una y otra vez.',
+            graphic:`<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
+                <div style="text-align:center;padding:10px;background:#fef2f2;border-radius:10px;border:2px solid #fecaca;">
+                    <div style="font-size:.85rem;font-weight:700;color:#b91c1c;margin-bottom:4px;">❌ Lineal</div>
+                    <div style="font-size:1.5rem;">⬇️🏭➡️🗑️</div>
+                    <div style="font-size:.65rem;color:#64748b;">Extraer → Usar → Tirar</div>
+                </div>
+                <div style="font-size:1.5rem;color:#22c55e;">→</div>
+                <div style="text-align:center;padding:10px;background:#f0fdf4;border-radius:10px;border:2px solid #bbf7d0;">
+                    <div style="font-size:.85rem;font-weight:700;color:#15803d;margin-bottom:4px;">✅ Circular</div>
+                    <div style="font-size:1.5rem;">♻️🔄🔄♻️</div>
+                    <div style="font-size:.65rem;color:#64748b;">Usar → Reciclar → Reusar</div>
+                </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;max-width:400px;margin:8px auto;font-size:.8rem;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span>📱 Teléfono reciclado</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:15%;background:#22c55e;border-radius:5px;"></div>
+                    </div>
+                    <span style="color:#15803d;font-weight:600;">~15%</span>
+                </div>
+                <div style="font-size:.65rem;color:#64748b;text-align:center;">Se recuperan metales valiosos como oro y plata de celulares viejos</div>
+            </div>`,
+            fact:'🔋 Una batería de litio reciclada ahorra ~70% de energía comparada con fabricar una nueva desde cero.'
+        },
+        {
+            icon:'🗑️', title:'Gestión de residuos y cambio climático',
+            text:'La basura que tiramos no solo contamina el suelo y el agua. Cuando los residuos orgánicos se pudren en los vertederos, generan <b>metano (CH₄)</b>, un gas de efecto invernadero <b>28 veces más potente</b> que el CO₂.',
+            graphic:`<div class="ts-row" style="max-width:450px;">
+                <div class="ts-card" style="border-color:#f59e0b;background:#fef3c7;">
+                    <div class="tc-icon">🥬</div>
+                    <div class="tc-label">Orgánico<br><span style="font-size:.6rem;">Composta = 🌱</span></div>
+                </div>
+                <div class="ts-card" style="border-color:#0ea5e9;background:#f0f9ff;">
+                    <div class="tc-icon">📦</div>
+                    <div class="tc-label">Papel/Cartón<br><span style="font-size:.6rem;">Reciclar = 🌳</span></div>
+                </div>
+                <div class="ts-card" style="border-color:#22c55e;background:#f0fdf4;">
+                    <div class="tc-icon">🍶</div>
+                    <div class="tc-label">Vidrio<br><span style="font-size:.6rem;">♻️ Infinito</span></div>
+                </div>
+                <div class="ts-card" style="border-color:#ef4444;background:#fef2f2;">
+                    <div class="tc-icon">🥤</div>
+                    <div class="tc-label">Plástico<br><span style="font-size:.6rem;">Solo 9% reciclado</span></div>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin:6px 0;font-size:.8rem;">
+                <span>🏭 Vertedero emite metano</span>
+                <div style="flex:1;max-width:120px;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                    <div style="height:100%;width:80%;background:#ef4444;border-radius:5px;"></div>
+                </div>
+                <span style="font-weight:700;color:#b91c1c;">Alto impacto</span>
+            </div>
+            <div style="font-size:.8rem;color:#475569;background:#ecfdf5;padding:8px 14px;border-radius:8px;max-width:450px;margin:2px auto;">
+                🌱 <b>Compostar</b> los residuos orgánicos evita la emisión de metano y crea abono natural para las plantas.
+            </div>`,
+            fact:'🗑️ Cada persona genera ~1 kg de basura al día. ¡Eso son ~365 kg al año por persona!'
+        },
+        {
+            icon:'💧', title:'Agua y cambio climático',
+            text:'El cambio climático afecta el ciclo del agua: hay <b>sequías más intensas</b> en algunos lugares e <b>inundaciones más graves</b> en otros. Además, el agua potable requiere mucha energía para ser tratada y distribuida.',
+            graphic:`<div style="display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;">
+                <div style="text-align:center;">
+                    <div style="font-size:2.5rem;">🏜️</div>
+                    <div style="font-size:.7rem;color:#d97706;font-weight:600;">Sequías</div>
+                    <div style="font-size:.65rem;color:#64748b;">Más frecuentes</div>
+                </div>
+                <div style="font-size:1.5rem;color:#94a3b8;">↔️</div>
+                <div style="text-align:center;">
+                    <div style="font-size:2.5rem;">🌊</div>
+                    <div style="font-size:.7rem;color:#0284c7;font-weight:600;">Inundaciones</div>
+                    <div style="font-size:.65rem;color:#64748b;">Más graves</div>
+                </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;max-width:400px;margin:6px auto;font-size:.8rem;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span>🚿 Ducha 5 min</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:30%;background:#0ea5e9;border-radius:5px;"></div>
+                    </div>
+                    <span>~60 L</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span>🚿 Ducha 10 min</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:60%;background:#0ea5e9;border-radius:5px;"></div>
+                    </div>
+                    <span>~120 L</span>
+                </div>
+            </div>
+            <div style="font-size:.8rem;color:#0c4a6e;background:#e0f2fe;padding:8px 14px;border-radius:8px;max-width:450px;margin:2px auto;">
+                💧 Ahorrar agua también ahorra energía (la que se usa para bombear, tratar y calentar el agua).
+            </div>`,
+            fact:'🌎 Solo el 0.5% del agua del planeta es agua dulce disponible para los humanos.'
+        },
+        {
+            icon:'🦋', title:'Biodiversidad y cambio climático',
+            text:'La <b>biodiversidad</b> es la variedad de seres vivos en el planeta. El cambio climático está alterando los hábitats y poniendo en peligro a muchas especies. <b>Proteger la naturaleza nos ayuda a combatir el cambio climático</b>.',
+            graphic:`<div class="ts-row" style="max-width:400px;">
+                <div class="ts-card"><div class="tc-icon">🐻</div><div class="tc-label">Oso polar<br><span style="font-size:.6rem;">🐟 Sin hielo caza menos</span></div></div>
+                <div class="ts-card"><div class="tc-icon">🪸</div><div class="tc-label">Arrecifes<br><span style="font-size:.6rem;">🌊 Blanqueamiento</span></div></div>
+                <div class="ts-card"><div class="tc-icon">🐸</div><div class="tc-label">Anfibios<br><span style="font-size:.6rem;">🌡️ En peligro crítico</span></div></div>
+                <div class="ts-card"><div class="tc-icon">🌺</div><div class="tc-label">Polinizadores<br><span style="font-size:.6rem;">🐝 Afectados</span></div></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;max-width:400px;margin:6px auto;font-size:.78rem;">
+                <div style="background:#d1fae5;padding:8px 14px;border-radius:8px;flex:1;min-width:120px;text-align:center;">
+                    🌳 <b>Los bosques</b><br><span style="font-size:.65rem;">Absorben CO₂ y dan hogar</span>
+                </div>
+                <div style="background:#d1fae5;padding:8px 14px;border-radius:8px;flex:1;min-width:120px;text-align:center;">
+                    🌊 <b>Los océanos</b><br><span style="font-size:.65rem;">Absorben CO₂ y regulan clima</span>
+                </div>
+            </div>`,
+            fact:'🦋 Se estima que 1 millón de especies están en peligro de extinción por el cambio climático y la actividad humana.'
+        },
+        {
+            icon:'🏙️', title:'Ciudades sostenibles',
+            text:'Las ciudades producen <b>más del 70% del CO₂ mundial</b>. Por eso es clave diseñar <b>ciudades sostenibles</b>: con más áreas verdes, transporte limpio, edificios eficientes y energía renovable.',
+            graphic:`<div style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;">
+                <div style="text-align:center;">
+                    <div style="display:flex;gap:4px;justify-content:center;">
+                        <div style="width:20px;height:40px;background:#94a3b8;border-radius:3px 3px 0 0;"></div>
+                        <div style="width:20px;height:55px;background:#64748b;border-radius:3px 3px 0 0;"></div>
+                        <div style="width:20px;height:35px;background:#94a3b8;border-radius:3px 3px 0 0;"></div>
+                    </div>
+                    <div style="font-size:.65rem;color:#64748b;margin-top:4px;">🚗 Muchos autos</div>
+                    <div style="font-size:.65rem;color:#b91c1c;">💨 Contaminada</div>
+                </div>
+                <div style="font-size:1.5rem;color:#22c55e;">→</div>
+                <div style="text-align:center;">
+                    <div style="display:flex;gap:4px;justify-content:center;align-items:flex-end;">
+                        <div style="width:20px;height:35px;background:#22c55e;border-radius:3px 3px 0 0;"></div>
+                        <div style="width:20px;height:50px;background:#0ea5e9;border-radius:3px 3px 0 0;"></div>
+                        <div style="font-size:1.2rem;">🌳</div>
+                        <div style="width:20px;height:30px;background:#22c55e;border-radius:3px 3px 0 0;"></div>
+                    </div>
+                    <div style="font-size:.65rem;color:#64748b;margin-top:4px;">🚲 Más áreas verdes</div>
+                    <div style="font-size:.65rem;color:#15803d;">🌱 Sostenible</div>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0;font-size:.78rem;">
+                <div style="background:#f0f9ff;padding:6px 12px;border-radius:8px;">🏢 Techos verdes</div>
+                <div style="background:#f0f9ff;padding:6px 12px;border-radius:8px;">🚆 Transporte público</div>
+                <div style="background:#f0f9ff;padding:6px 12px;border-radius:8px;">💡 Iluminación LED</div>
+                <div style="background:#f0f9ff;padding:6px 12px;border-radius:8px;">♻️ Reciclaje urbano</div>
+            </div>`,
+            fact:'🌳 Una ciudad con más árboles puede ser hasta 5°C más fresca que una sin áreas verdes.'
+        },
+        {
+            icon:'🚆', title:'Movilidad sostenible',
+            text:'El transporte produce <b>~25% del CO₂ mundial</b>. La <b>movilidad sostenible</b> busca desplazarnos de forma limpia: caminando, en bici, transporte público o vehículos eléctricos.',
+            graphic:`<div style="display:flex;flex-direction:column;gap:6px;max-width:420px;margin:6px auto;">
+                <div style="display:flex;align-items:center;gap:8px;font-size:.8rem;">
+                    <span style="font-size:1.5rem;">🚶</span>
+                    <span>Caminar</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:0%;background:#22c55e;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#15803d;">0 CO₂</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;font-size:.8rem;">
+                    <span style="font-size:1.5rem;">🚲</span>
+                    <span>Bicicleta</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:0%;background:#22c55e;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#15803d;">0 CO₂</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;font-size:.8rem;">
+                    <span style="font-size:1.5rem;">🚆</span>
+                    <span>Tren</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:10%;background:#0ea5e9;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#0c4a6e;">Muy bajo</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;font-size:.8rem;">
+                    <span style="font-size:1.5rem;">🚗</span>
+                    <span>Auto (1 persona)</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:70%;background:#ef4444;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#b91c1c;">Alto</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;font-size:.8rem;">
+                    <span style="font-size:1.5rem;">✈️</span>
+                    <span>Avión</span>
+                    <div style="flex:1;height:10px;background:#e2e8f0;border-radius:5px;overflow:hidden;">
+                        <div style="height:100%;width:100%;background:#b91c1c;border-radius:5px;"></div>
+                    </div>
+                    <span style="font-weight:700;color:#991b1b;">Muy alto</span>
+                </div>
+            </div>
+            <div style="font-size:.8rem;color:#475569;background:#f0f9ff;padding:8px 14px;border-radius:8px;max-width:420px;margin:2px auto;">
+                🚆 Un tren emite ~14g de CO₂ por km/pasajero. Un avión emite ~285g. <b>¡20 veces más!</b>
+            </div>`,
+            fact:'🚲 Si todos los viajes en auto de menos de 3 km se hicieran en bici, se reducirían millones de toneladas de CO₂ al año.'
+        },
+        {
+            icon:'🌾', title:'Alimentación sostenible',
+            text:'Lo que comemos también afecta el clima. La producción de alimentos genera <b>~1/4 de los gases de efecto invernadero</b>. Elegir alimentos locales, de temporada y más vegetales ayuda al planeta.',
+            graphic:`<div class="ts-row" style="max-width:450px;">
+                <div class="ts-card" style="border-color:#22c55e;background:#f0fdf4;">
+                    <div class="tc-icon">🥦</div>
+                    <div class="tc-label">Dieta vegetal<br><span style="font-size:.6rem;color:#15803d;">~2 kg CO₂/día</span></div>
+                </div>
+                <div class="ts-card" style="border-color:#eab308;background:#fef3c7;">
+                    <div class="tc-icon">🥚</div>
+                    <div class="tc-label">Dieta media<br><span style="font-size:.6rem;color:#92400e;">~5 kg CO₂/día</span></div>
+                </div>
+                <div class="ts-card" style="border-color:#ef4444;background:#fef2f2;">
+                    <div class="tc-icon">🥩</div>
+                    <div class="tc-label">Alta en carne<br><span style="font-size:.6rem;color:#b91c1c;">~10 kg CO₂/día</span></div>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0;font-size:.8rem;">
+                <span style="background:#fee2e2;padding:4px 10px;border-radius:6px;">🥩 1 kg carne = ~27 kg CO₂</span>
+                <span style="background:#dcfce7;padding:4px 10px;border-radius:6px;">🥦 1 kg lentejas = ~1 kg CO₂</span>
+            </div>
+            <div style="font-size:.8rem;color:#475569;background:#ecfdf5;padding:8px 14px;border-radius:8px;max-width:420px;margin:2px auto;">
+                🌍 Comer <b>local y de temporada</b> reduce las emisiones del transporte de alimentos. ¡Apoya a los agricultores de tu región!
+            </div>`,
+            fact:'🌱 Si todos comiéramos una vez a la semana sin carne, sería como sacar millones de autos de la carretera.'
+        },
+        {
+            icon:'📋', title:'Políticas ambientales: ODS y Acuerdos globales',
+            text:'Los gobiernos crean <b>políticas ambientales</b> para proteger el planeta. Los <b>ODS (Objetivos de Desarrollo Sostenible)</b> de la ONU son 17 metas globales para lograr un futuro mejor para todos y el planeta.',
+            graphic:`<div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:400px;margin:4px auto;">
+                <div style="width:40px;height:40px;border-radius:6px;background:#eab308;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">1</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#d97706;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">2</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#15803d;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">3</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#dc2626;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">4</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#ef4444;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">5</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#0ea5e9;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">6</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#eab308;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">7</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#92400e;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">8</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#ea580c;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">9</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#d946ef;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">10</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#f59e0b;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">11</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#d97706;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">12</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#15803d;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">13</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#0ea5e9;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">14</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#22c55e;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">15</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#0ea5e9;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">16</div>
+                <div style="width:40px;height:40px;border-radius:6px;background:#6366f1;display:flex;align-items:center;justify-content:center;font-size:1rem;color:white;font-weight:700;">17</div>
+            </div>
+            <div style="font-size:.8rem;color:#334155;background:#f0f9ff;padding:8px 12px;border-radius:8px;max-width:400px;margin:4px auto;">
+                🎯 <b>ODS 13:</b> Acción por el clima — Tomar medidas urgentes para combatir el cambio climático y sus efectos.
+            </div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:.75rem;margin:4px 0;">
+                <span style="background:#d1fae5;padding:4px 10px;border-radius:6px;">🤝 Acuerdo de París</span>
+                <span style="background:#d1fae5;padding:4px 10px;border-radius:6px;">🏛️ COP (Conferencias clima)</span>
+                <span style="background:#d1fae5;padding:4px 10px;border-radius:6px;">🌿 Protocolo de Kioto</span>
+            </div>`,
+            fact:'🇨🇴 Colombia tiene una Ley de Acción Climática que busca ser carbono neutral para 2050.'
+        },
+        {
+            icon:'📚', title:'Educación ambiental: el poder de aprender',
+            text:'La <b>educación ambiental</b> es la herramienta más poderosa para combatir el cambio climático. Cuando aprendes sobre el medio ambiente, entiendes cómo cuidarlo y puedes <b>inspirar a otros</b> a hacer lo mismo.',
+            graphic:`<div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
+                <div style="text-align:center;">
+                    <div style="font-size:3rem;">📖</div>
+                    <div style="font-size:.7rem;color:#475569;font-weight:600;">Aprender</div>
+                </div>
+                <div style="font-size:1.5rem;color:#94a3b8;">→</div>
+                <div style="text-align:center;">
+                    <div style="font-size:3rem;">💡</div>
+                    <div style="font-size:.7rem;color:#475569;font-weight:600;">Entender</div>
+                </div>
+                <div style="font-size:1.5rem;color:#94a3b8;">→</div>
+                <div style="text-align:center;">
+                    <div style="font-size:3rem;">⚡</div>
+                    <div style="font-size:.7rem;color:#475569;font-weight:600;">Actuar</div>
+                </div>
+                <div style="font-size:1.5rem;color:#94a3b8;">→</div>
+                <div style="text-align:center;">
+                    <div style="font-size:3rem;">📢</div>
+                    <div style="font-size:.7rem;color:#475569;font-weight:600;">Compartir</div>
+                </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0;">
+                <div style="background:white;border:2px solid #e2e8f0;border-radius:10px;padding:10px 16px;text-align:center;flex:1;min-width:100px;max-width:140px;">
+                    <div style="font-size:1.5rem;">🏫</div>
+                    <div style="font-size:.7rem;color:#475569;">Escuelas verdes</div>
+                </div>
+                <div style="background:white;border:2px solid #e2e8f0;border-radius:10px;padding:10px 16px;text-align:center;flex:1;min-width:100px;max-width:140px;">
+                    <div style="font-size:1.5rem;">🌍</div>
+                    <div style="font-size:.7rem;color:#475569;">Día de la Tierra</div>
+                </div>
+                <div style="background:white;border:2px solid #e2e8f0;border-radius:10px;padding:10px 16px;text-align:center;flex:1;min-width:100px;max-width:140px;">
+                    <div style="font-size:1.5rem;">🎮</div>
+                    <div style="font-size:.7rem;color:#475569;">Juegos educativos</div>
+                </div>
+            </div>
+            <div style="font-size:.9rem;font-weight:700;color:#0c4a6e;background:#e0f2fe;padding:12px 18px;border-radius:10px;max-width:500px;margin:4px auto;">
+                🌍 ¡Ya diste el primer paso! Estás aprendiendo sobre cambio climático mientras juegas. <b>Comparte lo que sabes con tu familia y amigos.</b>
+            </div>`,
+            fact:'📚 La educación ambiental es obligatoria en las escuelas de más de 40 países del mundo.'
+        },
+    ];
+
+    let theorySlide = 0;
+
+    function renderTheory() {
+        const container = $('theorySlides');
+        container.innerHTML = THEORY.map((s, i) => `
+            <div class="theory-slide ${i===0?'active':''}" data-idx="${i}">
+                <div class="ts-icon">${s.icon}</div>
+                <div class="ts-title">${s.title}</div>
+                <div class="ts-text">${s.text}</div>
+                ${s.graphic ? `<div class="ts-graphic">${s.graphic}</div>` : ''}
+                <div class="ts-fact">⭐ <strong>¿Sabías que…</strong> ${s.fact}</div>
+            </div>
+        `).join('');
+
+        renderDots();
+        updateNav();
+    }
+
+    function renderDots() {
+        const c = $('theoryDots');
+        c.innerHTML = THEORY.map((_, i) => `<div class="theory-dot ${i===0?'active':''}" data-idx="${i}"></div>`).join('');
+        c.querySelectorAll('.theory-dot').forEach(el => {
+            el.addEventListener('click', () => goToSlide(parseInt(el.dataset.idx)));
+        });
+    }
+
+    function goToSlide(idx) {
+        theorySlide = Math.max(0, Math.min(THEORY.length - 1, idx));
+        document.querySelectorAll('.theory-slide').forEach((el, i) => el.classList.toggle('active', i === theorySlide));
+        document.querySelectorAll('.theory-dot').forEach((el, i) => el.classList.toggle('active', i === theorySlide));
+        updateNav();
+        // trigger reflow for animation
+        const active = document.querySelector('.theory-slide.active');
+        if (active) { active.style.animation = 'none'; void active.offsetWidth; active.style.animation = ''; }
+    }
+
+    function updateNav() {
+        const prev = $('theoryPrev'), next = $('theoryNext'), start = $('theoryStart');
+        prev.style.display = theorySlide === 0 ? 'none' : 'inline-block';
+        if (theorySlide === THEORY.length - 1) {
+            next.style.display = 'none';
+            start.style.display = 'inline-block';
+        } else {
+            next.style.display = 'inline-block';
+            start.style.display = 'none';
+        }
+    }
+
+    function showTheory() {
+        const overlay = $('theoryOverlay');
+        overlay.classList.remove('hiding');
+        overlay.style.display = 'flex';
+        goToSlide(0);
+    }
+
+    function hideTheory() {
+        const overlay = $('theoryOverlay');
+        overlay.classList.add('hiding');
+        setTimeout(() => {
+            overlay.style.display = 'none';
+            overlay.classList.remove('hiding');
+        }, 250);
+    }
+
+    // ===== STARTUP =====
+    initBadges();
+    updateMeter(0);
+
+    // Theory event handlers
+    $('theoryNext').addEventListener('click', () => goToSlide(theorySlide + 1));
+    $('theoryPrev').addEventListener('click', () => goToSlide(theorySlide - 1));
+    $('theoryStart').addEventListener('click', () => { hideTheory(); initGame(); });
+    $('theoryBtn').addEventListener('click', () => { showTheory(); });
+    $('theoryClose').addEventListener('click', () => { hideTheory(); });
+
+    // Show theory on load
+    renderTheory();
+    showTheory();
+    // Init game behind theory so it's ready when dismissed
+    initGame();
+</script>
+</body>
+</html>
